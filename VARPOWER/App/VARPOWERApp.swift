@@ -1,10 +1,3 @@
-//
-//  VARPOWERApp.swift
-//  VARPOWER
-//
-//  Created by Alexis Guzman on 22/09/2026.
-//
-
 import SwiftUI
 import CoreData
 
@@ -14,7 +7,7 @@ struct VARPOWERApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .environment(\.managedObjectContext, persistenceController.container.viewContext)
         }
     }

@@ -1,0 +1,501 @@
+# CONTEXTO DEL PROYECTO VARPOWER
+
+## 📋 RESUMEN EJECUTIVO
+
+**Proyecto:** VARPOWER - Sistema de análisis de técnica en powerlifting usando Vision framework de iOS  
+**Autor:** Alexis Guzmán  
+**Tipo:** Trabajo Final de Grado (TFG)  
+**Plataforma:** iOS (iPhone/iPad)  
+**Lenguaje:** Swift  
+**Frameworks principales:** Vision, AVFoundation, Core Data, SwiftUI
+
+---
+
+## 🎯 OBJETIVO DEL PROYECTO
+
+Crear una aplicación iOS que permita a atletas de powerlifting grabar sus levantamientos y recibir feedback automático sobre si cumplen con las reglas técnicas de la International Powerlifting Federation (IPF).
+
+---
+
+## 🏗️ ARQUITECTURA DEL SISTEMA
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                      CAPA DE PRESENTACIÓN                    │
+│                         (SwiftUI)                            │
+│  - Registro/Login                                            │
+│  - Captura de video                                          │
+│  - Visualización de resultados con overlay 2D                │
+└─────────────────────────────────────────────────────────────┘
+                              ↓
+┌─────────────────────────────────────────────────────────────┐
+│                    CAPA DE INTEGRACIÓN                       │
+│                    (AVFoundation + Vision)                   │
+│  - Captura/Importación de video                              │
+│  - Procesamiento con Vision (detección de pose)              │
+│  - Traducción: VNHumanBodyPoseObservation → Fotograma       │
+└─────────────────────────────────────────────────────────────┘
+                              ↓
+┌─────────────────────────────────────────────────────────────┐
+│                      CAPA DE DOMINIO                         │
+│                    (Swift puro - sin deps)                   │
+│  - Motor de Reglas IPF (ReglasIPF/)                          │
+│    · TiposComunes.swift                                      │
+│    · Geometria.swift                                         │
+│    · ReglasSentadilla.swift                                  │
+│    · ReglasBanca.swift                                       │
+│    · ReglasPesoMuerto.swift                                  │
+│    · MotorDeReglas.swift                                     │
+└─────────────────────────────────────────────────────────────┘
+                              ↓
+┌─────────────────────────────────────────────────────────────┐
+│                     CAPA DE PERSISTENCIA                     │
+│                        (Core Data)                           │
+│  - Atleta, Video, Intento, Violacion, MetricaAnalisis       │
+│  - ViolacionMapper (enum con valores asociados → 6 clases)  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 📦 ESTRUCTURA DE CARPETAS DEL PROYECTO
+
+```
+VARPOWER/                              # Raíz del repo
+├── CONTEXT.md
+├── VARPOWER.xcodeproj/
+│
+├── VARPOWER/                          # Target de la app (carpeta sincronizada con Xcode)
+│   ├── App/
+│   │   ├── VARPOWERApp.swift          # Entry point (@main)
+│   │   └── RootView.swift             # Navegación principal
+│   │
+│   ├── Domain/
+│   │   └── ReglasIPF/                 # Motor de reglas (dominio puro)
+│   │       ├── TiposComunes.swift     # NombreArticulacion, Fotograma, ViolacionRegla, etc.
+│   │       ├── Geometria.swift        # Cálculos geométricos y temporales
+│   │       ├── ReglasSentadilla.swift # Profundidad, rebote
+│   │       ├── ReglasBanca.swift      # Glúteos, pausa
+│   │       ├── ReglasPesoMuerto.swift # Lockout, control
+│   │       └── MotorDeReglas.swift    # Dispatcher principal
+│   │
+│   ├── Data/
+│   │   ├── PersistenceController.swift      # Stack de Core Data (con cifrado)
+│   │   ├── VARPOWER.xcdatamodeld/           # Modelo (Codegen: Manual/None)
+│   │   ├── CoreData/                        # Clases manuales de las entidades
+│   │   │   ├── Atleta / Video / Intento / MetricaAnalisis (+CoreDataClass, +CoreDataProperties)
+│   │   │   ├── Violacion (+CoreDataClass, +CoreDataProperties)   # abstracta
+│   │   │   └── Violacion<Tipo>+CoreData.swift                    # 6 subclases
+│   │   └── Services/
+│   │       ├── AuthService.swift         # Registro y login
+│   │       ├── PasswordHasher.swift      # SHA256 + salt
+│   │       ├── ValidationService.swift   # Validaciones de formularios
+│   │       ├── AnalisisService.swift     # Persistencia/consulta de resultados del motor
+│   │       └── ViolacionMapper.swift     # ViolacionRegla (enum) <-> entidades CD
+│   │       (TODO: VideoService, CapturaService para AVFoundation)
+│   │
+│   └── Presentation/
+│       ├── Screens/                  # Entrada, Inicio, Registro, Login (TODO: Captura, Resultado)
+│       ├── Components/               # AppTextField, PrimaryButton
+│       └── Theme/                    # AppTheme
+│
+├── VARPOWERTests/
+│   ├── ReglasIPFTests/ReglasSentadillaTests.swift
+│   ├── CoreDataModelTests.swift
+│   └── VARPOWERTests.swift
+└── VARPOWERUITests/
+```
+
+---
+
+## 🚀 ROADMAP DE DESARROLLO
+
+### ✅ **COMPLETADO:**
+
+1. **Sprint 1 - Autenticación y persistencia básica**
+   - Registro de atletas (HU-001)
+   - Login (HU-002)
+   - Core Data stack con cifrado (`FileProtectionType.complete`)
+   - Entidad `Atleta` completa
+
+2. **Motor de Reglas IPF (dominio puro)**
+   - `TiposComunes.swift`: tipos fundamentales (Fotograma, ViolacionRegla, ResultadoValidacion)
+   - `Geometria.swift`: cálculos geométricos (ángulos, distancias) y temporales (velocidad, extremos)
+   - `ReglasSentadilla.swift`: profundidad y rebote
+   - `ReglasBanca.swift`: glúteos en banco y pausa en pecho
+   - `ReglasPesoMuerto.swift`: bloqueo de rodilla y control al devolver
+   - `MotorDeReglas.swift`: dispatcher
+   - Tests de ejemplo para sentadilla
+
+3. **Ampliación del modelo Core Data (Punto 1 del roadmap original)**
+   - Entidades: `Video`, `Intento`, `MetricaAnalisis`
+   - Jerarquía de `Violacion` (abstracta) con 6 subclases
+   - `ViolacionMapper`: conversión bidireccional entre enum del dominio y entidades Core Data
+   - `AnalisisService`: servicio de ejemplo para persistir y consultar análisis
+   - Relación corregida: `Video (1) ↔ (1) Intento` (un video = un levantamiento)
+
+### ⏳ **PENDIENTE:**
+
+4. **Captura con AVFoundation** (Punto 2 del roadmap)
+   - Cámara en vivo
+   - Importar video desde galería
+   - Guardar video en disco y crear entidad `Video`
+
+5. **Integración de Vision** (Punto 3)
+   - Procesar video con `VNDetectHumanBodyPoseRequest`
+   - Traducir `VNHumanBodyPoseObservation.JointName` → `NombreArticulacion`
+   - Generar secuencia de `Fotograma` para el motor de reglas
+
+6. **Overlay 2D** (Punto 4)
+   - Dibujar esqueleto sobre el video
+   - Marcar fotogramas destacados (violaciones)
+
+7. **Conectar todo** (Punto 5)
+   - Flujo completo: captura → análisis → persistencia → visualización
+
+---
+
+## 📐 MODELO DE DATOS (Core Data)
+
+### **Entidades y relaciones:**
+
+```
+Atleta (1) ───< (N) Video (1) ──── (1) Intento
+                                        ├──< (N) MetricaAnalisis
+                                        └──< (N) Violacion (abstracta)
+                                                  ├── ViolacionProfundidadInsuficiente
+                                                  ├── ViolacionReboteEnFondo
+                                                  ├── ViolacionGluteosLevantados
+                                                  ├── ViolacionFaltaPausa
+                                                  ├── ViolacionRodillaNoExtendida
+                                                  └── ViolacionCaidaIncontrolada
+```
+
+### **Decisión de diseño: Opción B (6 subclases de Violacion)**
+
+**Motivación:** Permitir queries SQL nativas sobre valores específicos de violaciones (ej: "ángulo promedio en profundidad insuficiente").
+
+**Trade-off aceptado:** Mayor complejidad del modelo a cambio de queries más simples y análisis estadísticos directos en Core Data.
+
+**Alternativa descartada (Opción A):** Serializar el enum completo como JSON (más simple, pero sin queries SQL nativas).
+
+---
+
+## 🔐 SEGURIDAD Y PRIVACIDAD
+
+### **Medidas implementadas:**
+
+1. **Cifrado de datos en reposo:**
+   - Core Data configurado con `FileProtectionType.complete`
+   - Usa el Secure Enclave del dispositivo iOS
+   - Datos inaccesibles cuando el dispositivo está bloqueado
+
+2. **Hashing de contraseñas:**
+   - SHA256 con salt aleatorio (vía `PasswordHasher`)
+   - Nunca se guarda en texto plano
+
+3. **Arquitectura offline-first:**
+   - Vision procesa on-device (sin dependencia de internet)
+   - Sin backend central (cero riesgo de filtración de servidor)
+   - Resiliencia ante cortes de servicio
+
+4. **Privacidad del desarrollador:**
+   - Los datos viven solo en el dispositivo del usuario
+   - El desarrollador no tiene acceso técnico a datos de usuarios
+
+5. **Cumplimiento normativo:**
+   - Compatible con GDPR (derecho al olvido: borrar app = borrar datos)
+   - Ley 25.326 Argentina de Protección de Datos Personales
+
+### **Scripts de defensa de tesis:**
+
+**Cifrado:**
+> "Implementé cifrado completo de la base de datos con FileProtectionType.complete, que usa el Secure Enclave del dispositivo. Es la práctica recomendada por Apple Security Guide y cumple con GDPR y la Ley 25.326."
+
+**Offline:**
+> "La app funciona 100% offline. Vision procesa on-device, Core Data es local, no hay dependencias de red. Esto es una ventaja sobre sistemas cloud que fallarían sin internet."
+
+**Privacidad del admin:**
+> "No hay backend central. Los datos viven solo en el dispositivo del usuario, y yo como desarrollador no tengo acceso técnico a ellos. Si en el futuro se agrega sincronización, se usará cifrado end-to-end."
+
+---
+
+## 🧪 MOTOR DE REGLAS IPF - DOCUMENTACIÓN TÉCNICA
+
+### **Tipos fundamentales:**
+
+```swift
+enum NombreArticulacion: Hashable, CaseIterable {
+    case hombroIzquierdo, hombroDerecho
+    case codoIzquierdo, codoDerecho
+    case muñecaIzquierda, muñecaDerecha
+    case caderaIzquierda, caderaDerecha
+    case rodillaIzquierda, rodillaDerecha
+    case tobilloIzquierdo, tobilloDerecho
+}
+
+struct Fotograma {
+    let timestamp: TimeInterval
+    let puntos: [NombreArticulacion: CGPoint]
+    let confianzas: [NombreArticulacion: Double]
+}
+
+enum TipoLevantamiento: String {
+    case sentadilla
+    case pressBanca
+    case pesoMuerto
+}
+
+enum ViolacionRegla: Equatable {
+    case datosInsuficientes
+    case profundidadInsuficiente(anguloDetectado: Double)
+    case reboteEnFondo
+    case gluteosDespegados
+    case sinPausaEnPecho
+    case bloqueoIncompleto(anguloDetectado: Double)
+    case perdidaDeControl
+}
+
+struct ResultadoValidacion {
+    let esValido: Bool
+    let violaciones: [ViolacionRegla]
+    let fotogramasDestacados: [Fotograma]
+}
+```
+
+### **Reglas implementadas:**
+
+#### **Sentadilla:**
+1. **Profundidad:** La cadera debe descender por debajo de la parte superior de la rodilla
+   - Implementación: busca el frame más bajo, verifica `cadera.estaPorDebajoDe(rodilla)`
+   - Violación: `.profundidadInsuficiente(anguloDetectado: Double)`
+
+2. **Rebote:** No debe haber movimiento descendente después del punto más bajo
+   - Implementación: después del mínimo, no debe volver a bajar (tolerancia: 3% de `escalaCorporal()`)
+   - Violación: `.reboteEnFondo`
+
+#### **Press de Banca:**
+1. **Glúteos en el banco:** Los glúteos deben permanecer en contacto con el banco
+   - Implementación: compara posición de cadera contra la inicial (tolerancia: 5% de escala corporal)
+   - Violación: `.gluteosDespegados`
+   - **TODO:** Incluir `diferenciaAltura` en el caso del enum
+
+2. **Pausa en el pecho:** La barra debe estar en contacto y quieta ≥1 segundo
+   - Implementación: detecta contacto (barra cerca del pecho) Y baja velocidad simultáneamente, acumula tiempo
+   - Violación: `.sinPausaEnPecho`
+   - **TODO:** Incluir `tiempoReal` en el caso del enum
+
+#### **Peso Muerto:**
+1. **Bloqueo completo:** Rodillas y cadera totalmente extendidas
+   - Implementación: busca el pico de altura de cadera, ahí mide ángulo de rodilla ≥170°
+   - Violación: `.bloqueoIncompleto(anguloDetectado: Double)`
+   - **Corrección documentada:** El lockout no es el último frame del video
+
+2. **Control al devolver:** No se puede dejar caer la barra de forma incontrolada
+   - Implementación: detecta picos de velocidad en la ventana final (1 segundo antes del fin)
+   - Violación: `.perdidaDeControl`
+   - **TODO:** Incluir `velocidadPico` en el caso del enum
+
+### **Sistema de coordenadas de Vision:**
+
+⚠️ **IMPORTANTE:** Vision usa coordenadas normalizadas donde:
+- Origen (0, 0) está en la **esquina inferior izquierda**
+- **Y crece hacia ARRIBA**
+- **Esto es inverso a UIKit/SwiftUI**
+
+Por eso `estaPorDebajoDe(_:)` compara con `<` (no `>`).
+
+### **Aproximaciones conocidas:**
+
+**Puntos derivados (sin detección de objetos):**
+- `puntoBarra()`: promedio de muñecas (sentadilla/peso muerto) o manos (banca)
+- `puntoPecho()`: estimado como 70% de la distancia hombro-cadera desde el hombro
+- `escalaCorporal()`: distancia hombro-cadera (como unidad relativa de medida)
+
+**Implicación:** Estas aproximaciones son suficientes para un TFG, pero en producción se debería usar detección de objetos para la barra.
+
+---
+
+## 🧩 MAPPER DE VIOLACIONES (ViolacionRegla ↔ Core Data)
+
+### **Problema:**
+Core Data no soporta enums con valores asociados nativamente.
+
+### **Solución (Opción B - 6 subclases):**
+
+```swift
+ViolacionRegla (enum dominio)  ←→  ViolacionMapper  ←→  6 subclases de Violacion (Core Data)
+
+.profundidadInsuficiente(85.3) ←→  ViolacionProfundidadInsuficiente { anguloReal: 85.3 }
+.reboteEnFondo                 ←→  ViolacionReboteEnFondo { }
+.gluteosDespegados             ←→  ViolacionGluteosLevantados { diferenciaAltura: 0.0 }
+.sinPausaEnPecho               ←→  ViolacionFaltaPausa { tiempoReal: 0.0 }
+.bloqueoIncompleto(165.0)      ←→  ViolacionRodillaNoExtendida { anguloReal: 165.0 }
+.perdidaDeControl              ←→  ViolacionCaidaIncontrolada { velocidadPico: 0.0 }
+```
+
+### **Uso:**
+
+```swift
+// Persistir violaciones del motor de reglas
+ViolacionMapper.persistirViolaciones(
+    resultado.violaciones,
+    context: context,
+    intento: intento
+)
+
+// Recuperar violaciones como enum del dominio
+let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento.violaciones)
+```
+
+---
+
+## 🔄 FLUJO COMPLETO (cuando esté terminado)
+
+```
+1. Usuario graba video (AVFoundation)
+   ↓
+2. Video se guarda en disco + entidad Video en Core Data
+   ↓
+3. Vision procesa el video frame por frame
+   ↓
+4. Traductor convierte VNHumanBodyPoseObservation → [Fotograma]
+   ↓
+5. MotorDeReglas.validar(tipo, fotogramas) → ResultadoValidacion
+   ↓
+6. AnalisisService.guardarAnalisis(resultado, video, tipo)
+   ↓
+7. Se persiste Intento + Violaciones + Métricas
+   ↓
+8. ResultadoView muestra:
+   - ✅ / ❌ Válido / Inválido
+   - Lista de violaciones con detalles
+   - Video con overlay 2D (esqueleto + marcadores de violaciones)
+```
+
+---
+
+## ⚠️ ESTADO ACTUAL DEL PROYECTO
+
+### **Compilación:**
+
+✅ El proyecto compila (resuelto el 08/10/2026). La causa era que el modelo `.xcdatamodeld` real solo tenía `Atleta` con Codegen "Class Definition", lo que duplicaba la clase manual. Ahora el modelo completo (11 entidades) está en `VARPOWER/Data/VARPOWER.xcdatamodeld` con Codegen Manual/None. Además, `Atleta` ganó el campo `id` (UUID).
+
+### **Tests:**
+
+✅ 10 tests pasan (`ReglasSentadillaTests` x4, `CoreDataModelTests` x4, plantilla x2).
+
+**Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
+
+---
+
+## 📚 RECURSOS Y REFERENCIAS
+
+### **Documentación técnica:**
+- Apple Vision Framework: https://developer.apple.com/documentation/vision
+- Core Data Programming Guide: https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/CoreData/
+- AVFoundation Programming Guide: https://developer.apple.com/av-foundation/
+
+### **Reglas IPF:**
+- Technical Rules Book: https://www.powerlifting.sport/rules/codes/info/technical-rules
+
+### **Patrones de diseño aplicados:**
+- **Clean Architecture:** Separación de capas (dominio, datos, presentación)
+- **Repository Pattern:** `AnalisisService` abstrae Core Data del dominio
+- **Mapper Pattern:** `ViolacionMapper` traduce entre capas
+- **Dependency Injection:** `PersistenceController` inyectado vía `@Environment`
+
+---
+
+## 🎓 NOTAS PARA LA DEFENSA DEL TFG
+
+### **Preguntas anticipadas y respuestas:**
+
+**P: ¿Por qué no usaste machine learning para detectar violaciones?**
+> R: Las reglas IPF son determinísticas y basadas en geometría (ángulos, posiciones). Un modelo de ML sería over-engineering y menos interpretable. La aproximación basada en reglas es más mantenible y auditable.
+
+**P: ¿Qué precisión tiene Vision para detectar articulaciones?**
+> R: Vision alcanza ~95% de precisión en condiciones óptimas (buena iluminación, cámara estable). Para este TFG, asumimos condiciones controladas (gimnasio con buena luz). En producción se debería validar cada fotograma por confianza (≥0.5).
+
+**P: ¿Cómo manejas videos de mala calidad?**
+> R: El motor retorna `.datosInsuficientes` si no detecta las articulaciones necesarias. La UI debería mostrar un mensaje: "No se pudo analizar el video. Intenta con mejor iluminación y un ángulo lateral claro."
+
+**P: ¿Por qué 6 entidades para Violacion en vez de JSON?**
+> R: Para permitir análisis estadísticos directos en Core Data (ej: "¿cuál es el ángulo promedio que alcanzan mis atletas en sentadilla?"). Si solo necesitara persistir el resultado, usaría JSON (Opción A).
+
+**P: ¿Qué pasa si la IPF cambia las reglas?**
+> R: El motor está modularizado por levantamiento. Cambiar una regla solo requiere modificar una función en el archivo correspondiente (ej: cambiar el umbral de 170° a 175° en `verificarBloqueoRodilla`).
+
+**P: ¿Esta app reemplaza a los árbitros?**
+> R: No. Es una herramienta de entrenamiento para atletas. Los árbitros oficiales siguen siendo necesarios en competencia. Esta app ayuda a detectar errores técnicos durante la preparación.
+
+---
+
+## 📝 TODOs DOCUMENTADOS EN CÓDIGO
+
+### **Motor de reglas:**
+1. `ReglasSentadilla.swift` línea ~25: Incluir ángulo real en `.profundidadInsuficiente` (ahora está en 0.0)
+2. `ReglasBanca.swift` línea ~35: Incluir diferencia de altura en `.gluteosDespegados`
+3. `ReglasBanca.swift` línea ~60: Incluir tiempo real en `.sinPausaEnPecho`
+4. `ReglasPesoMuerto.swift` línea ~50: Incluir velocidad pico en `.perdidaDeControl`
+
+### **Core Data:**
+1. Agregar tests para `ReglasBanca` y `ReglasPesoMuerto` (copiar estructura de `ReglasSentadillaTests`)
+2. Expandir `ResultadoValidacion` para incluir métricas numéricas (profundidad alcanzada, velocidad pico, etc.)
+
+### **Roadmap:**
+1. Implementar captura de video (AVFoundation)
+2. Integrar Vision framework
+3. Crear `ResultadoView` con overlay 2D
+4. Conectar flujo completo
+
+---
+
+## 🛠️ COMANDOS ÚTILES
+
+### **Xcode:**
+- `Cmd + B`: Compilar
+- `Cmd + U`: Correr tests
+- `Cmd + R`: Correr app
+- `Cmd + Shift + K`: Limpiar
+- `Cmd + Option + Shift + K`: Limpiar build folder
+- `Cmd + 0`: Toggle navegador izquierdo
+- `Cmd + 1`: Project Navigator
+
+### **Git (recomendado):**
+```bash
+# Inicializar repo
+git init
+git add .
+git commit -m "feat: Motor de reglas IPF + Core Data completo"
+
+# Branching por feature
+git checkout -b feature/captura-video
+git checkout -b feature/integracion-vision
+```
+
+---
+
+## 📊 MÉTRICAS DEL PROYECTO (hasta ahora)
+
+- **Archivos de código Swift:** ~25
+- **Líneas de código (aprox):** ~1500
+- **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
+- **Reglas IPF implementadas:** 6
+- **Tests escritos:** 8
+- **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation
+- **Frameworks pendientes:** AVFoundation, Vision
+
+---
+
+## 🎯 PRÓXIMOS PASOS INMEDIATOS
+
+1. Agregar tests de `ReglasBanca` y `ReglasPesoMuerto`
+2. Captura de video con AVFoundation
+3. Integración de Vision
+
+---
+
+**Última actualización:** 08 de octubre de 2026 (build y tests OK)  
+**Autor del documento:** Claude (Anthropic) + Alexis Guzmán  
+**Versión:** 1.0
