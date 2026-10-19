@@ -383,7 +383,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 10 tests pasan (`ReglasSentadillaTests` x4, `CoreDataModelTests` x4, plantilla x2).
+✅ 26 tests pasan (`ReglasSentadillaTests` x4, `ReglasBancaTests` x8, `ReglasPesoMuertoTests` x9, `CoreDataModelTests` x4, plantilla x2 — los de Core Data en `VARPOWERTests/`, los de reglas en `VARPOWERTests/ReglasIPFTests/`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -440,7 +440,6 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 4. `ReglasPesoMuerto.swift` línea ~50: Incluir velocidad pico en `.perdidaDeControl`
 
 ### **Core Data:**
-1. Agregar tests para `ReglasBanca` y `ReglasPesoMuerto` (copiar estructura de `ReglasSentadillaTests`)
 2. Expandir `ResultadoValidacion` para incluir métricas numéricas (profundidad alcanzada, velocidad pico, etc.)
 
 ### **Roadmap:**
@@ -482,7 +481,7 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 8
+- **Tests escritos:** 26
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation
 - **Frameworks pendientes:** AVFoundation, Vision
 
@@ -490,7 +489,7 @@ git checkout -b feature/integracion-vision
 
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
-1. Agregar tests de `ReglasBanca` y `ReglasPesoMuerto`
+1. Completar métricas de violaciones (ver TODOs del motor)
 2. Captura de video con AVFoundation
 3. Integración de Vision
 
