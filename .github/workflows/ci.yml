@@ -1,0 +1,54 @@
+name: CI
+
+# Corre solo en Pull Requests hacia main (no en cada push) para cuidar los minutos de
+# GitHub Actions: en repos privados los minutos de macOS descuentan 10x del cupo.
+on:
+  pull_request:
+    branches: [main]
+
+# Si subís un commit nuevo al PR mientras corre el CI, cancela la corrida vieja.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Compilar y correr tests
+    runs-on: macos-26
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versiones de Xcode y simuladores
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Elegir un simulador de iPhone disponible
+        id: simulador
+        run: |
+          NOMBRE=$(xcrun simctl list devices available | grep -m1 -o 'iPhone [^(]*' | sed 's/ *$//')
+          echo "Simulador elegido: $NOMBRE"
+          echo "nombre=$NOMBRE" >> "$GITHUB_OUTPUT"
+
+      - name: Correr tests
+        run: |
+          xcodebuild test \
+            -project VARPOWER.xcodeproj \
+            -scheme VARPOWER \
+            -destination "platform=iOS Simulator,name=${{ steps.simulador.outputs.nombre }}" \
+            -only-testing:VARPOWERTests \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Guardar resultados si fallaron los tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestResults
+          path: TestResults.xcresult
+          retention-days: 7
