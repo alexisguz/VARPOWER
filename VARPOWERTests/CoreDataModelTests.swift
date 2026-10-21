@@ -4,7 +4,11 @@ import CoreData
 
 /// Tests del modelo Core Data completo (Intento, Video, Violaciones).
 /// Verifica que la persistencia del resultado del motor de reglas funciona correctamente.
-@Suite("Tests del modelo Core Data")
+// viewContext pertenece al hilo principal: usarlo desde hilos de fondo (como hace Swift Testing
+// por defecto) producía segfaults y "references outside of their own stores", visto en el CI.
+// .serialized evita además que dos tests creen contenedores de Core Data al mismo tiempo.
+@MainActor
+@Suite("Tests del modelo Core Data", .serialized)
 struct CoreDataModelTests {
     
     let controller: PersistenceController
