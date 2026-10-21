@@ -23,12 +23,20 @@ func verificarGluteosEnBanco(_ secuencia: [Fotograma]) -> ViolacionRegla? {
         return .datosInsuficientes
     }
 
-    let sePespegoAlgunaVez = serieCadera.contains { muestra in
-        guard let p = muestra.punto else { return false }
-        return p.distancia(hasta: posicionInicial) > escala * 0.10 // umbral a calibrar
-    }
-    return sePespegoAlgunaVez ? .gluteosDespegados : nil
+    guard escala > 0 else { return .datosInsuficientes }
+
+    let mayorDesplazamiento = serieCadera
+        .compactMap { $0.punto?.distancia(hasta: posicionInicial) }
+        .max() ?? 0
+    let diferenciaAltura = mayorDesplazamiento / escala
+
+    return diferenciaAltura > umbralGluteosDespegados
+        ? .gluteosDespegados(diferenciaAltura: diferenciaAltura)
+        : nil
 }
+
+/// Desplazamiento máximo tolerado de la cadera, como fracción de la escala corporal.
+private let umbralGluteosDespegados = 0.10 // a calibrar con video real
 
 /// La barra tiene que TOCAR el pecho (no solo estar a esa altura) y quedarse
 /// quieta ahí un tiempo mínimo. Las dos condiciones se exigen juntas, frame a
@@ -37,6 +45,7 @@ func verificarPausaEnPecho(_ secuencia: [Fotograma], duracionMinima: TimeInterva
     guard secuencia.count >= 2 else { return .datosInsuficientes }
 
     var tiempoEnPausa: TimeInterval = 0
+    var mejorPausa: TimeInterval = 0
 
     for i in 1..<secuencia.count {
         let anterior = secuencia[i - 1]
@@ -56,10 +65,11 @@ func verificarPausaEnPecho(_ secuencia: [Fotograma], duracionMinima: TimeInterva
         if tocando && velocidadBarra < escala * 0.05 {
             tiempoEnPausa += dt
             if tiempoEnPausa >= duracionMinima { return nil }
+            mejorPausa = max(mejorPausa, tiempoEnPausa)
         } else {
             tiempoEnPausa = 0
         }
     }
 
-    return .sinPausaEnPecho
+    return .sinPausaEnPecho(tiempoReal: mejorPausa)
 }

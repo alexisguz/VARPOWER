@@ -5,13 +5,26 @@ import CoreData
 struct PersistenceController {
     static let shared = PersistenceController()
 
+    /// El modelo se carga UNA sola vez. Si cada contenedor cargara su propia copia, las
+    /// clases manuales (Atleta, Video...) quedarían asociadas a varias descripciones de
+    /// entidad y Core Data se vuelve inestable (típico al crear varios contenedores en tests).
+    private static let model: NSManagedObjectModel = {
+        guard let url = Bundle.main.url(forResource: "VARPOWER", withExtension: "momd"),
+              let model = NSManagedObjectModel(contentsOf: url) else {
+            fatalError("No se pudo cargar el modelo de Core Data VARPOWER")
+        }
+        return model
+    }()
+
     let container: NSPersistentContainer
 
     init(inMemory: Bool = false) {
-        container = NSPersistentContainer(name: "VARPOWER")
+        container = NSPersistentContainer(name: "VARPOWER", managedObjectModel: Self.model)
 
         if inMemory {
-            container.persistentStoreDescriptions.first?.url = URL(fileURLWithPath: "/dev/null")
+            // Store en memoria propio de cada contenedor. Con "/dev/null" varios contenedores
+            // (ej. tests en paralelo) terminan compartiendo el mismo almacén.
+            container.persistentStoreDescriptions.first?.type = NSInMemoryStoreType
         } else {
             // SEGURIDAD: Cifrado de datos personales (mejora post-defensa simulada).
             // NSFileProtectionComplete cifra la base de datos en disco usando el Secure Enclave.

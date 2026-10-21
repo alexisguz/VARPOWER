@@ -134,6 +134,8 @@ VARPOWER/                              # Raíz del repo
    - `AnalisisService`: servicio de ejemplo para persistir y consultar análisis
    - Relación corregida: `Video (1) ↔ (1) Intento` (un video = un levantamiento)
 
+4. **Métricas de violaciones** — cada violación guarda su valor medido (déficit de profundidad, desplazamiento de cadera, pausa real, velocidad pico), normalizado por la escala corporal. `ViolacionProfundidadInsuficiente.anguloReal` pasó a `deficitProfundidad` (migración liviana con `renamingIdentifier`).
+
 ### ⏳ **PENDIENTE:**
 
 4. **Captura con AVFoundation** (Punto 2 del roadmap)
@@ -248,12 +250,12 @@ enum TipoLevantamiento: String {
 
 enum ViolacionRegla: Equatable {
     case datosInsuficientes
-    case profundidadInsuficiente(anguloDetectado: Double)
+    case profundidadInsuficiente(deficit: Double)        // fracción de la escala corporal
     case reboteEnFondo
-    case gluteosDespegados
-    case sinPausaEnPecho
-    case bloqueoIncompleto(anguloDetectado: Double)
-    case perdidaDeControl
+    case gluteosDespegados(diferenciaAltura: Double)     // fracción de la escala corporal
+    case sinPausaEnPecho(tiempoReal: Double)             // segundos
+    case bloqueoIncompleto(anguloDetectado: Double)      // grados
+    case perdidaDeControl(velocidadPico: Double)         // escalas corporales / segundo
 }
 
 struct ResultadoValidacion {
@@ -267,8 +269,8 @@ struct ResultadoValidacion {
 
 #### **Sentadilla:**
 1. **Profundidad:** La cadera debe descender por debajo de la parte superior de la rodilla
-   - Implementación: busca el frame más bajo, verifica `cadera.estaPorDebajoDe(rodilla)`
-   - Violación: `.profundidadInsuficiente(anguloDetectado: Double)`
+   - Implementación: busca el frame más bajo y mide `(cadera.y - rodilla.y) / escalaCorporal`; negativo = profundidad ok
+   - Violación: `.profundidadInsuficiente(deficit:)` (distancia vertical normalizada por la escala corporal; si ambos lados son medibles se informa el más cercano a cumplir)
 
 2. **Rebote:** No debe haber movimiento descendente después del punto más bajo
    - Implementación: después del mínimo, no debe volver a bajar (tolerancia: 3% de `escalaCorporal()`)
@@ -277,13 +279,11 @@ struct ResultadoValidacion {
 #### **Press de Banca:**
 1. **Glúteos en el banco:** Los glúteos deben permanecer en contacto con el banco
    - Implementación: compara posición de cadera contra la inicial (tolerancia: 5% de escala corporal)
-   - Violación: `.gluteosDespegados`
-   - **TODO:** Incluir `diferenciaAltura` en el caso del enum
+   - Violación: `.gluteosDespegados(diferenciaAltura:)` (mayor desplazamiento / escala corporal; umbral 0.10)
 
 2. **Pausa en el pecho:** La barra debe estar en contacto y quieta ≥1 segundo
    - Implementación: detecta contacto (barra cerca del pecho) Y baja velocidad simultáneamente, acumula tiempo
-   - Violación: `.sinPausaEnPecho`
-   - **TODO:** Incluir `tiempoReal` en el caso del enum
+   - Violación: `.sinPausaEnPecho(tiempoReal:)` (mayor pausa continua alcanzada, en segundos)
 
 #### **Peso Muerto:**
 1. **Bloqueo completo:** Rodillas y cadera totalmente extendidas
@@ -293,8 +293,7 @@ struct ResultadoValidacion {
 
 2. **Control al devolver:** No se puede dejar caer la barra de forma incontrolada
    - Implementación: detecta picos de velocidad en la ventana final (1 segundo antes del fin)
-   - Violación: `.perdidaDeControl`
-   - **TODO:** Incluir `velocidadPico` en el caso del enum
+   - Violación: `.perdidaDeControl(velocidadPico:)` (en escalas corporales/s; umbral 3.0)
 
 ### **Sistema de coordenadas de Vision:**
 
@@ -326,12 +325,12 @@ Core Data no soporta enums con valores asociados nativamente.
 ```swift
 ViolacionRegla (enum dominio)  ←→  ViolacionMapper  ←→  6 subclases de Violacion (Core Data)
 
-.profundidadInsuficiente(85.3) ←→  ViolacionProfundidadInsuficiente { anguloReal: 85.3 }
+.profundidadInsuficiente(0.25) ←→  ViolacionProfundidadInsuficiente { deficitProfundidad: 0.25 }
 .reboteEnFondo                 ←→  ViolacionReboteEnFondo { }
-.gluteosDespegados             ←→  ViolacionGluteosLevantados { diferenciaAltura: 0.0 }
-.sinPausaEnPecho               ←→  ViolacionFaltaPausa { tiempoReal: 0.0 }
+.gluteosDespegados(0.18)       ←→  ViolacionGluteosLevantados { diferenciaAltura: 0.18 }
+.sinPausaEnPecho(0.4)          ←→  ViolacionFaltaPausa { tiempoReal: 0.4 }
 .bloqueoIncompleto(165.0)      ←→  ViolacionRodillaNoExtendida { anguloReal: 165.0 }
-.perdidaDeControl              ←→  ViolacionCaidaIncontrolada { velocidadPico: 0.0 }
+.perdidaDeControl(4.2)         ←→  ViolacionCaidaIncontrolada { velocidadPico: 4.2 }
 ```
 
 ### **Uso:**
@@ -383,7 +382,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 26 tests pasan (`ReglasSentadillaTests` x4, `ReglasBancaTests` x8, `ReglasPesoMuertoTests` x9, `CoreDataModelTests` x4, plantilla x2 — los de Core Data en `VARPOWERTests/`, los de reglas en `VARPOWERTests/ReglasIPFTests/`).
+✅ 29 tests pasan (`ReglasSentadillaTests` x5, `ReglasBancaTests` x8, `ReglasPesoMuertoTests` x9, `CoreDataModelTests` x6, plantilla x2 — los de Core Data en `VARPOWERTests/`, los de reglas en `VARPOWERTests/ReglasIPFTests/`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -434,13 +433,11 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 ## 📝 TODOs DOCUMENTADOS EN CÓDIGO
 
 ### **Motor de reglas:**
-1. `ReglasSentadilla.swift` línea ~25: Incluir ángulo real en `.profundidadInsuficiente` (ahora está en 0.0)
-2. `ReglasBanca.swift` línea ~35: Incluir diferencia de altura en `.gluteosDespegados`
-3. `ReglasBanca.swift` línea ~60: Incluir tiempo real en `.sinPausaEnPecho`
-4. `ReglasPesoMuerto.swift` línea ~50: Incluir velocidad pico en `.perdidaDeControl`
+- Sin TODOs de métricas pendientes: todas las violaciones informan su valor medido (completado en `feature/metricas-violaciones`).
+- Umbrales a calibrar con video real: glúteos 0.10, contacto con pecho 0.15, velocidad de pausa 0.05, control 3.0 (todos como fracción de la escala corporal).
 
 ### **Core Data:**
-2. Expandir `ResultadoValidacion` para incluir métricas numéricas (profundidad alcanzada, velocidad pico, etc.)
+1. Expandir `ResultadoValidacion` para incluir métricas numéricas (profundidad alcanzada, velocidad pico, etc.)
 
 ### **Roadmap:**
 1. Implementar captura de video (AVFoundation)
@@ -481,7 +478,7 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 26
+- **Tests escritos:** 29
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation
 - **Frameworks pendientes:** AVFoundation, Vision
 
@@ -489,9 +486,9 @@ git checkout -b feature/integracion-vision
 
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
-1. Completar métricas de violaciones (ver TODOs del motor)
-2. Captura de video con AVFoundation
-3. Integración de Vision
+1. Captura de video con AVFoundation
+2. Integración de Vision
+3. Overlay 2D y `ResultadoView`
 
 ---
 

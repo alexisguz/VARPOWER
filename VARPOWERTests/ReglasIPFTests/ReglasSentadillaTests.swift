@@ -55,9 +55,36 @@ final class ReglasSentadillaTests: XCTestCase {
         let resultado = validarSentadilla(secuencia)
 
         XCTAssertFalse(resultado.esValido)
-        guard case .profundidadInsuficiente = resultado.violaciones.first else {
+        guard case .profundidadInsuficiente(let deficit) = resultado.violaciones.first else {
             return XCTFail("Se esperaba .profundidadInsuficiente, se obtuvo \(resultado.violaciones)")
         }
+        // Cadera mínima 0.40, rodilla 0.30, escala 0.30 → faltó (0.40 - 0.30) / 0.30 ≈ 0.333
+        XCTAssertEqual(deficit, 0.10 / 0.30, accuracy: 0.001)
+    }
+
+    func testDeficitEsElDelLadoMasCercanoACumplir() {
+        // Lado izquierdo: cadera 0.40 vs rodilla 0.30 (déficit 0.10 / 0.30).
+        // Lado derecho: cadera 0.35 vs rodilla 0.30 (déficit 0.05 / 0.30) → se informa el menor.
+        let secuencia = [
+            Fotograma(
+                timestamp: 0,
+                puntos: [
+                    .caderaIzquierda: CGPoint(x: 0.48, y: 0.40), .caderaDerecha: CGPoint(x: 0.52, y: 0.35),
+                    .rodillaIzquierda: CGPoint(x: 0.48, y: 0.30), .rodillaDerecha: CGPoint(x: 0.52, y: 0.30),
+                    .hombroIzquierdo: CGPoint(x: 0.48, y: 0.70), .hombroDerecho: CGPoint(x: 0.52, y: 0.70)
+                ],
+                confianzas: [
+                    .caderaIzquierda: 0.9, .caderaDerecha: 0.9, .rodillaIzquierda: 0.9,
+                    .rodillaDerecha: 0.9, .hombroIzquierdo: 0.9, .hombroDerecho: 0.9
+                ]
+            )
+        ]
+
+        guard case .profundidadInsuficiente(let deficit) = verificarProfundidad(secuencia) else {
+            return XCTFail("Se esperaba .profundidadInsuficiente")
+        }
+        // Escala = hombro (0.70) - cadera media (0.375) = 0.325
+        XCTAssertEqual(deficit, 0.05 / 0.325, accuracy: 0.001)
     }
 
     func testSentadillaConReboteEnElFondo() {

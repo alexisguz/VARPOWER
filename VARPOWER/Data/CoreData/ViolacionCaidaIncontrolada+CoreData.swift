@@ -6,8 +6,8 @@ import CoreData
 @objc(ViolacionCaidaIncontrolada)
 public class ViolacionCaidaIncontrolada: Violacion {
 
-    /// Velocidad pico detectada (en puntos/segundo de Vision) durante el descenso.
-    /// Un valor muy alto indica pérdida de control.
+    /// Velocidad pico de la barra en el tramo final, en escalas corporales por segundo
+    /// (distancia hombro-cadera por segundo). Se considera pérdida de control si supera 3.0.
     @NSManaged public var velocidadPico: Double
 
 }

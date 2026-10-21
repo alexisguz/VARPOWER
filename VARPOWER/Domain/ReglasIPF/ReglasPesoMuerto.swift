@@ -46,14 +46,16 @@ func verificarControlAlDevolver(_ secuencia: [Fotograma], ventanaFinal: TimeInte
     guard let finalTs = serie.last(where: { $0.punto != nil })?.timestamp,
           let ultimoFotogramaValido = secuencia.last(where: { escalaCorporal($0) != nil }),
           let escala = escalaCorporal(ultimoFotogramaValido),
+          escala > 0,
           serie.count >= 2 else {
         return .datosInsuficientes
     }
 
+    var velocidadPico = 0.0 // en escalas corporales por segundo
     for i in 1..<serie.count where serie[i].timestamp >= finalTs - ventanaFinal {
-        if let v = velocidad(serie[i - 1], serie[i]), v > escala * factorUmbral {
-            return .perdidaDeControl
+        if let v = velocidad(serie[i - 1], serie[i]) {
+            velocidadPico = max(velocidadPico, v / escala)
         }
     }
-    return nil
+    return velocidadPico > factorUmbral ? .perdidaDeControl(velocidadPico: velocidadPico) : nil
 }

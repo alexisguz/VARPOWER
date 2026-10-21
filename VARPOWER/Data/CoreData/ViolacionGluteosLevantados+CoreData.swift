@@ -6,8 +6,8 @@ import CoreData
 @objc(ViolacionGluteosLevantados)
 public class ViolacionGluteosLevantados: Violacion {
 
-    /// Diferencia de altura (en puntos normalizados de Vision) entre la cadera
-    /// en reposo y el punto más alto detectado durante el levantamiento.
+    /// Mayor desplazamiento de la cadera respecto a su posición inicial (apoyada),
+    /// como fracción de la escala corporal. Se considera violación si supera 0.10.
     @NSManaged public var diferenciaAltura: Double
 
 }
