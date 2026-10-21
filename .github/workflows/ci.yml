@@ -42,6 +42,7 @@ jobs:
             -scheme VARPOWER \
             -destination "platform=iOS Simulator,name=${{ steps.simulador.outputs.nombre }}" \
             -only-testing:VARPOWERTests \
+            -parallel-testing-enabled NO \
             -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO
 
