@@ -91,7 +91,11 @@ final class ReglasPesoMuertoTests: XCTestCase {
             fotograma(t: 2.1, caderaY: 0.60, barraY: 0.05) // cae 0.33 en 0.1 s → 3.3/s > 0.9/s
         ]
 
-        XCTAssertEqual(verificarControlAlDevolver(secuencia), .perdidaDeControl)
+        guard case .perdidaDeControl(let velocidadPico) = verificarControlAlDevolver(secuencia) else {
+            return XCTFail("Se esperaba .perdidaDeControl")
+        }
+        // Cae 0.33 en 0.1 s = 3.3/s; con escala 0.30 → 11 escalas por segundo
+        XCTAssertEqual(velocidadPico, 0.33 / 0.1 / 0.30, accuracy: 0.01)
     }
 
     func testVelocidadAltaFueraDeLaVentanaFinalNoCuenta() {
@@ -126,7 +130,7 @@ final class ReglasPesoMuertoTests: XCTestCase {
         let resultado = validar(.pesoMuerto, secuencia: secuencia)
 
         XCTAssertFalse(resultado.esValido)
-        XCTAssertTrue(resultado.violaciones.contains(.perdidaDeControl))
+        XCTAssertTrue(resultado.violaciones.contains { if case .perdidaDeControl = $0 { return true }; return false })
         XCTAssertTrue(resultado.violaciones.contains { if case .bloqueoIncompleto = $0 { return true }; return false })
     }
 

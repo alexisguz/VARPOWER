@@ -6,8 +6,10 @@ import CoreData
 @objc(ViolacionProfundidadInsuficiente)
 public class ViolacionProfundidadInsuficiente: Violacion {
 
-    /// Ángulo real alcanzado entre cadera y rodilla en el punto más bajo (en grados).
-    @NSManaged public var anguloReal: Double
+    /// Cuánto le faltó a la cadera para pasar por debajo de la rodilla en su punto más
+    /// bajo, como fracción de la escala corporal (0.10 = faltó el 10% de la distancia
+    /// hombro-cadera). Siempre >= 0.
+    @NSManaged public var deficitProfundidad: Double
     
     @nonobjc public class func fetchRequest() -> NSFetchRequest<ViolacionProfundidadInsuficiente> {
         return NSFetchRequest<ViolacionProfundidadInsuficiente>(entityName: "ViolacionProfundidadInsuficiente")

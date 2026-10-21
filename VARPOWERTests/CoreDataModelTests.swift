@@ -96,7 +96,7 @@ struct CoreDataModelTests {
         
         // 2. Simular resultado del motor de reglas
         let violaciones: [ViolacionRegla] = [
-            .profundidadInsuficiente(anguloDetectado: 85.3),
+            .profundidadInsuficiente(deficit: 0.25),
             .reboteEnFondo
         ]
         
@@ -129,8 +129,8 @@ struct CoreDataModelTests {
         }
         #expect(primeraViolacion != nil)
         
-        if case .profundidadInsuficiente(let angulo) = primeraViolacion! {
-            #expect(angulo == 85.3)
+        if case .profundidadInsuficiente(let deficit) = primeraViolacion! {
+            #expect(deficit == 0.25)
         }
     }
     
@@ -162,7 +162,7 @@ struct CoreDataModelTests {
         try service.guardarAnalisis(
             resultado: ResultadoValidacion(
                 esValido: false,
-                violaciones: [.profundidadInsuficiente(anguloDetectado: 88.0)],
+                violaciones: [.profundidadInsuficiente(deficit: 0.20)],
                 fotogramasDestacados: []
             ),
             video: video1,
@@ -194,5 +194,84 @@ struct CoreDataModelTests {
         
         // 3. Verificar que solo devuelve 1 (el primero)
         #expect(intentosProfundidad.count == 1)
+    }
+
+    // MARK: - Métricas de las violaciones
+
+    /// Crea un atleta con un video listo para analizar.
+    private func crearVideo(email: String) -> (Atleta, Video) {
+        let atleta = Atleta(entity: NSEntityDescription.entity(forEntityName: "Atleta", in: context)!, insertInto: context)
+        atleta.id = UUID()
+        atleta.nombre = "Test"
+        atleta.apellido = "Atleta"
+        atleta.email = email
+        atleta.passwordHash = "hash"
+        atleta.sexo = false
+        atleta.fechaNacimiento = Date()
+        atleta.peso = 80
+
+        let video = Video(entity: NSEntityDescription.entity(forEntityName: "Video", in: context)!, insertInto: context)
+        video.id = UUID()
+        video.fechaCaptura = Date()
+        video.urlLocal = "/path/to/video.mp4"
+        video.duracionSegundos = 5
+        video.estaAnalizado = false
+        video.atleta = atleta
+        return (atleta, video)
+    }
+
+    @Test("Los valores medidos de cada violación sobreviven al ciclo dominio → Core Data → dominio")
+    func valoresDeViolacionesSePersisten() throws {
+        let (atleta, video) = crearVideo(email: "metricas@test.com")
+        let service = AnalisisService(context: context)
+
+        let violaciones: [ViolacionRegla] = [
+            .profundidadInsuficiente(deficit: 0.25),
+            .gluteosDespegados(diferenciaAltura: 0.18),
+            .sinPausaEnPecho(tiempoReal: 0.4),
+            .bloqueoIncompleto(anguloDetectado: 153.0),
+            .perdidaDeControl(velocidadPico: 4.2)
+        ]
+        try service.guardarAnalisis(
+            resultado: ResultadoValidacion(esValido: false, violaciones: violaciones, fotogramasDestacados: []),
+            video: video,
+            tipo: .sentadilla
+        )
+
+        let intento = try #require(try service.obtenerIntentos(de: atleta).first)
+        let recuperadas = service.obtenerViolaciones(de: intento)
+
+        #expect(recuperadas.count == violaciones.count)
+        for esperada in violaciones {
+            #expect(recuperadas.contains(esperada), "Falta \(esperada) en \(recuperadas)")
+        }
+    }
+
+    @Test("Query estadística: déficit de profundidad promedio")
+    func deficitPromedioEnProfundidadInsuficiente() throws {
+        let (atleta, video1) = crearVideo(email: "promedio@test.com")
+        let service = AnalisisService(context: context)
+
+        try service.guardarAnalisis(
+            resultado: ResultadoValidacion(esValido: false, violaciones: [.profundidadInsuficiente(deficit: 0.10)], fotogramasDestacados: []),
+            video: video1,
+            tipo: .sentadilla
+        )
+
+        let video2 = Video(entity: NSEntityDescription.entity(forEntityName: "Video", in: context)!, insertInto: context)
+        video2.id = UUID()
+        video2.fechaCaptura = Date()
+        video2.urlLocal = "/path/to/video2.mp4"
+        video2.duracionSegundos = 5
+        video2.estaAnalizado = false
+        video2.atleta = atleta
+        try service.guardarAnalisis(
+            resultado: ResultadoValidacion(esValido: false, violaciones: [.profundidadInsuficiente(deficit: 0.30)], fotogramasDestacados: []),
+            video: video2,
+            tipo: .sentadilla
+        )
+
+        let promedio = try #require(try service.deficitPromedioEnProfundidadInsuficiente(de: atleta))
+        #expect(abs(promedio - 0.20) < 0.0001)
     }
 }

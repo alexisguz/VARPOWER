@@ -92,13 +92,13 @@ struct AnalisisService {
         return intentos.sorted { $0.timestamp > $1.timestamp }
     }
     
-    /// Query estadística: Calcular el ángulo promedio alcanzado en sentadillas con profundidad insuficiente.
+    /// Query estadística: Calcular el déficit de profundidad promedio en sentadillas con profundidad insuficiente.
     /// Ejemplo de análisis estadístico que solo es posible con la Opción B.
     ///
     /// - Parameter atleta: El atleta a analizar.
-    /// - Returns: El ángulo promedio, o nil si no hay datos.
+    /// - Returns: El déficit promedio (fracción de la escala corporal), o nil si no hay datos.
     /// - Throws: Error de Core Data si falla el fetch.
-    func anguloPromedioEnProfundidadInsuficiente(de atleta: VARPOWER.Atleta) throws -> Double? {
+    func deficitPromedioEnProfundidadInsuficiente(de atleta: VARPOWER.Atleta) throws -> Double? {
         let request: NSFetchRequest<ViolacionProfundidadInsuficiente> = NSFetchRequest(entityName: "ViolacionProfundidadInsuficiente")
         request.predicate = NSPredicate(
             format: "intento.video.atleta == %@ AND intento.tipoLevantamiento == %@",
@@ -109,7 +109,7 @@ struct AnalisisService {
         let violaciones = try context.fetch(request)
         guard !violaciones.isEmpty else { return nil }
         
-        let suma = violaciones.reduce(0.0) { $0 + $1.anguloReal }
+        let suma = violaciones.reduce(0.0) { $0 + $1.deficitProfundidad }
         return suma / Double(violaciones.count)
     }
 }

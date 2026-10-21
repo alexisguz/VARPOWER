@@ -23,17 +23,32 @@ func verificarProfundidad(_ secuencia: [Fotograma]) -> ViolacionRegla? {
     }
 
     let fotograma = secuencia[indiceMinimo]
-    let izquierda = confirmarProfundidad(fotograma, cadera: .caderaIzquierda, rodilla: .rodillaIzquierda)
-    let derecha = confirmarProfundidad(fotograma, cadera: .caderaDerecha, rodilla: .rodillaDerecha)
+    guard let escala = escalaCorporal(fotograma), escala > 0 else {
+        return .datosInsuficientes
+    }
 
-    if izquierda == true || derecha == true { return nil }
-    if izquierda == nil && derecha == nil { return .datosInsuficientes }
-    return .profundidadInsuficiente(anguloDetectado: 0) // TODO: calcular el ángulo real (ver LEEME)
+    let deficits = [
+        deficitProfundidad(fotograma, cadera: .caderaIzquierda, rodilla: .rodillaIzquierda, escala: escala),
+        deficitProfundidad(fotograma, cadera: .caderaDerecha, rodilla: .rodillaDerecha, escala: escala)
+    ].compactMap { $0 }
+
+    guard let menorDeficit = deficits.min() else { return .datosInsuficientes }
+    if menorDeficit < 0 { return nil }
+    return .profundidadInsuficiente(deficit: menorDeficit)
 }
 
-private func confirmarProfundidad(_ fotograma: Fotograma, cadera: NombreArticulacion, rodilla: NombreArticulacion) -> Bool? {
+/// Distancia vertical entre la cadera y la rodilla, normalizada por la escala
+/// corporal. Negativa = la cadera quedó por DEBAJO de la rodilla (profundidad ok);
+/// positiva = le faltó bajar esa fracción de la escala. nil si falta algún punto.
+/// (Coordenadas Vision: Y crece hacia arriba, ver `estaPorDebajoDe`.)
+private func deficitProfundidad(
+    _ fotograma: Fotograma,
+    cadera: NombreArticulacion,
+    rodilla: NombreArticulacion,
+    escala: Double
+) -> Double? {
     guard let pCadera = fotograma.puntos[cadera], let pRodilla = fotograma.puntos[rodilla] else { return nil }
-    return pCadera.estaPorDebajoDe(pRodilla)
+    return Double(pCadera.y - pRodilla.y) / escala
 }
 
 /// Después de llegar al punto más bajo del intento, la cadera no debería

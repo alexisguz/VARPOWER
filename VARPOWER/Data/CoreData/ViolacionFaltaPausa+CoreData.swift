@@ -6,8 +6,8 @@ import CoreData
 @objc(ViolacionFaltaPausa)
 public class ViolacionFaltaPausa: Violacion {
 
-    /// Tiempo real (en segundos) que la barra permaneció en contacto con el pecho.
-    /// Debe ser >= 1 segundo según las reglas IPF.
+    /// Mayor tiempo continuo (en segundos) que la barra estuvo quieta tocando el pecho.
+    /// Es menor que la pausa mínima exigida (0.75 s hoy; el reglamento IPF pide una pausa visible).
     @NSManaged public var tiempoReal: Double
 
 }

@@ -30,11 +30,11 @@ enum ViolacionMapper {
             // como no analizable.
             return nil
             
-        case .profundidadInsuficiente(let angulo):
+        case .profundidadInsuficiente(let deficit):
             let entity = NSEntityDescription.entity(forEntityName: "ViolacionProfundidadInsuficiente", in: context)!
             let v = ViolacionProfundidadInsuficiente(entity: entity, insertInto: context)
             v.id = UUID()
-            v.anguloReal = angulo
+            v.deficitProfundidad = deficit
             v.intento = intento
             return v
             
@@ -45,19 +45,19 @@ enum ViolacionMapper {
             v.intento = intento
             return v
             
-        case .gluteosDespegados:
+        case .gluteosDespegados(let diferenciaAltura):
             let entity = NSEntityDescription.entity(forEntityName: "ViolacionGluteosLevantados", in: context)!
             let v = ViolacionGluteosLevantados(entity: entity, insertInto: context)
             v.id = UUID()
-            v.diferenciaAltura = 0.0  // TODO: Actualizar ReglasBanca para incluir este valor
+            v.diferenciaAltura = diferenciaAltura
             v.intento = intento
             return v
             
-        case .sinPausaEnPecho:
+        case .sinPausaEnPecho(let tiempoReal):
             let entity = NSEntityDescription.entity(forEntityName: "ViolacionFaltaPausa", in: context)!
             let v = ViolacionFaltaPausa(entity: entity, insertInto: context)
             v.id = UUID()
-            v.tiempoReal = 0.0  // TODO: Actualizar ReglasBanca para incluir el tiempo real detectado
+            v.tiempoReal = tiempoReal
             v.intento = intento
             return v
             
@@ -69,11 +69,11 @@ enum ViolacionMapper {
             v.intento = intento
             return v
             
-        case .perdidaDeControl:
+        case .perdidaDeControl(let velocidadPico):
             let entity = NSEntityDescription.entity(forEntityName: "ViolacionCaidaIncontrolada", in: context)!
             let v = ViolacionCaidaIncontrolada(entity: entity, insertInto: context)
             v.id = UUID()
-            v.velocidadPico = 0.0  // TODO: Actualizar ReglasPesoMuerto para incluir velocidad detectada
+            v.velocidadPico = velocidadPico
             v.intento = intento
             return v
         }
@@ -88,22 +88,22 @@ enum ViolacionMapper {
     static func toDomain(_ violacion: Violacion) -> ViolacionRegla? {
         switch violacion {
         case let v as ViolacionProfundidadInsuficiente:
-            return .profundidadInsuficiente(anguloDetectado: v.anguloReal)
+            return .profundidadInsuficiente(deficit: v.deficitProfundidad)
             
         case is ViolacionReboteEnFondo:
             return .reboteEnFondo
             
-        case is ViolacionGluteosLevantados:
-            return .gluteosDespegados
+        case let v as ViolacionGluteosLevantados:
+            return .gluteosDespegados(diferenciaAltura: v.diferenciaAltura)
             
-        case is ViolacionFaltaPausa:
-            return .sinPausaEnPecho
+        case let v as ViolacionFaltaPausa:
+            return .sinPausaEnPecho(tiempoReal: v.tiempoReal)
             
         case let v as ViolacionRodillaNoExtendida:
             return .bloqueoIncompleto(anguloDetectado: v.anguloReal)
             
-        case is ViolacionCaidaIncontrolada:
-            return .perdidaDeControl
+        case let v as ViolacionCaidaIncontrolada:
+            return .perdidaDeControl(velocidadPico: v.velocidadPico)
             
         default:
             // Caso imposible si el modelo de Core Data está bien configurado.

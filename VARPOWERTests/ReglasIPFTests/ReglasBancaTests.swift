@@ -47,7 +47,11 @@ final class ReglasBancaTests: XCTestCase {
             fotograma(t: 1.0, caderaY: 0.20, barraY: 0.90)
         ]
 
-        XCTAssertEqual(verificarGluteosEnBanco(secuencia), .gluteosDespegados)
+        guard case .gluteosDespegados(let diferencia) = verificarGluteosEnBanco(secuencia) else {
+            return XCTFail("Se esperaba .gluteosDespegados")
+        }
+        // Cadera sube 0.08 con escala 0.30 → 0.08 / 0.30 ≈ 0.267
+        XCTAssertEqual(diferencia, 0.08 / 0.30, accuracy: 0.001)
     }
 
     // MARK: - Pausa en el pecho
@@ -74,7 +78,10 @@ final class ReglasBancaTests: XCTestCase {
             fotograma(t: 1.50, barraY: 0.90)
         ]
 
-        XCTAssertEqual(verificarPausaEnPecho(secuencia), .sinPausaEnPecho)
+        guard case .sinPausaEnPecho(let tiempo) = verificarPausaEnPecho(secuencia) else {
+            return XCTFail("Se esperaba .sinPausaEnPecho")
+        }
+        XCTAssertEqual(tiempo, 0.25, accuracy: 0.001) // llegó a estar quieta 0.25 s
     }
 
     func testRebotePasandoPorElPechoSinQuietudEsInvalido() {
@@ -87,14 +94,20 @@ final class ReglasBancaTests: XCTestCase {
             fotograma(t: 0.8, barraY: 0.90)
         ]
 
-        XCTAssertEqual(verificarPausaEnPecho(secuencia), .sinPausaEnPecho)
+        guard case .sinPausaEnPecho(let tiempo) = verificarPausaEnPecho(secuencia) else {
+            return XCTFail("Se esperaba .sinPausaEnPecho")
+        }
+        XCTAssertEqual(tiempo, 0, accuracy: 0.001) // nunca estuvo quieta
     }
 
     func testQuietudLejosDelPechoNoCuentaComoPausa() {
         // Barra quieta, pero arriba (en lockout), no tocando el pecho.
         let secuencia = (0..<8).map { fotograma(t: Double($0) * 0.25, barraY: 0.90) }
 
-        XCTAssertEqual(verificarPausaEnPecho(secuencia), .sinPausaEnPecho)
+        guard case .sinPausaEnPecho(let tiempo) = verificarPausaEnPecho(secuencia) else {
+            return XCTFail("Se esperaba .sinPausaEnPecho")
+        }
+        XCTAssertEqual(tiempo, 0, accuracy: 0.001) // quieta, pero nunca tocó el pecho
     }
 
     // MARK: - Integración y datos insuficientes
@@ -126,8 +139,8 @@ final class ReglasBancaTests: XCTestCase {
         let resultado = validar(.pressBanca, secuencia: secuencia)
 
         XCTAssertFalse(resultado.esValido)
-        XCTAssertTrue(resultado.violaciones.contains(.gluteosDespegados))
-        XCTAssertTrue(resultado.violaciones.contains(.sinPausaEnPecho))
+        XCTAssertTrue(resultado.violaciones.contains { if case .gluteosDespegados = $0 { return true }; return false })
+        XCTAssertTrue(resultado.violaciones.contains { if case .sinPausaEnPecho = $0 { return true }; return false })
     }
 
     func testSecuenciaVaciaDaDatosInsuficientes() {

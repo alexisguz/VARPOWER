@@ -60,7 +60,7 @@
     
     <!-- SUBCLASE: ViolacionProfundidadInsuficiente -->
     <entity name="ViolacionProfundidadInsuficiente" representedClassName="ViolacionProfundidadInsuficiente" parentEntity="Violacion" syncable="YES">
-        <attribute name="anguloReal" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="deficitProfundidad" renamingIdentifier="anguloReal" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
     </entity>
     
     <!-- SUBCLASE: ViolacionReboteEnFondo -->
