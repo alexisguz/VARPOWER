@@ -7,6 +7,8 @@ struct InicioView: View {
     let atleta: Atleta
     let onCerrarSesion: () -> Void
 
+    @State private var mostrandoImportar = false
+
     var body: some View {
         ZStack {
             AppTheme.background.ignoresSafeArea()
@@ -23,6 +25,9 @@ struct InicioView: View {
                     .foregroundColor(AppTheme.textSecondary)
                     .padding(.horizontal, 32)
 
+                PrimaryButton(title: "Importar video") { mostrandoImportar = true }
+                    .padding(.horizontal, 32)
+
                 Spacer()
 
                 Button("Cerrar sesión", action: onCerrarSesion)
@@ -30,6 +35,9 @@ struct InicioView: View {
                     .padding(.bottom, 40)
             }
             .padding(.top, 60)
+        }
+        .sheet(isPresented: $mostrandoImportar) {
+            ImportarVideoView(atleta: atleta)
         }
     }
 }
