@@ -13,8 +13,9 @@ extension Video {
     /// Fecha y hora en que se grabó o importó el video.
     @NSManaged public var fechaCaptura: Date
     
-    /// Path local al archivo de video en el sistema de archivos del dispositivo.
-    /// Ejemplo: "file:///var/mobile/Containers/Data/Application/.../sentadilla_001.mp4"
+    /// Nombre del archivo de video dentro de la carpeta de videos de la app (NO la ruta completa).
+    /// Ejemplo: "3F2B1C0E-....mov". La ruta real se resuelve con `VideoService.urlDelArchivo(de:)`,
+    /// porque el contenedor de la app puede cambiar de ruta entre actualizaciones.
     @NSManaged public var urlLocal: String
     
     /// Duración total del video en segundos.
