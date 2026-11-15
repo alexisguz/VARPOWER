@@ -32,6 +32,8 @@ struct ImportarVideoView: View {
     @State private var seleccion: PhotosPickerItem?
     @State private var importando = false
     @State private var mensajeDeError: String?
+    @State private var analizandoID: UUID?
+    @State private var resultadoDelAnalisis: String?
 
     init(atleta: Atleta) {
         self.atleta = atleta
@@ -83,13 +85,21 @@ struct ImportarVideoView: View {
             guard let nuevo else { return }
             Task { await importar(nuevo) }
         }
-        .alert("No se pudo importar el video", isPresented: Binding(
+        .alert("No se pudo completar la operación", isPresented: Binding(
             get: { mensajeDeError != nil },
             set: { if !$0 { mensajeDeError = nil } }
         )) {
             Button("Aceptar", role: .cancel) {}
         } message: {
             Text(mensajeDeError ?? "")
+        }
+        .alert("Resultado del análisis", isPresented: Binding(
+            get: { resultadoDelAnalisis != nil },
+            set: { if !$0 { resultadoDelAnalisis = nil } }
+        )) {
+            Button("Aceptar", role: .cancel) {}
+        } message: {
+            Text(resultadoDelAnalisis ?? "")
         }
     }
 
@@ -101,12 +111,26 @@ struct ImportarVideoView: View {
                     .listRowBackground(AppTheme.cardBackground)
             }
             ForEach(videos) { video in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(video.fechaCaptura.formatted(date: .abbreviated, time: .shortened))
-                        .foregroundColor(AppTheme.textPrimary)
-                    Text("\(Self.formatearDuracion(video.duracionSegundos)) · \(video.estaAnalizado ? "Analizado" : "Sin analizar")")
-                        .font(.caption)
-                        .foregroundColor(AppTheme.textSecondary)
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(video.fechaCaptura.formatted(date: .abbreviated, time: .shortened))
+                            .foregroundColor(AppTheme.textPrimary)
+                        Text("\(Self.formatearDuracion(video.duracionSegundos)) · \(video.estaAnalizado ? "Analizado" : "Sin analizar")")
+                            .font(.caption)
+                            .foregroundColor(AppTheme.textSecondary)
+                    }
+                    Spacer()
+                    if analizandoID == video.id {
+                        ProgressView().tint(AppTheme.accent)
+                    } else {
+                        Menu(video.estaAnalizado ? "Re-analizar" : "Analizar") {
+                            ForEach(TipoLevantamiento.todos, id: \.self) { tipo in
+                                Button(tipo.nombre) { Task { await analizar(video, como: tipo) } }
+                            }
+                        }
+                        .foregroundColor(AppTheme.accent)
+                        .disabled(analizandoID != nil)
+                    }
                 }
                 .listRowBackground(AppTheme.cardBackground)
             }
@@ -135,6 +159,17 @@ struct ImportarVideoView: View {
                 try? FileManager.default.removeItem(at: elegido.url)
                 throw error
             }
+        } catch {
+            mensajeDeError = error.localizedDescription
+        }
+    }
+
+    private func analizar(_ video: Video, como tipo: TipoLevantamiento) async {
+        analizandoID = video.id
+        defer { analizandoID = nil }
+        do {
+            let resultado = try await AnalizarVideoService(context: context).analizar(video, tipo: tipo)
+            resultadoDelAnalisis = "\(tipo.nombre)\n\n\(resultado.resumen)"
         } catch {
             mensajeDeError = error.localizedDescription
         }

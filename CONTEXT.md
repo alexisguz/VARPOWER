@@ -87,21 +87,32 @@ VARPOWER/                              # Raíz del repo
 │   │   │   ├── Violacion (+CoreDataClass, +CoreDataProperties)   # abstracta
 │   │   │   └── Violacion<Tipo>+CoreData.swift                    # 6 subclases
 │   │   └── Services/
+│   │       ├── VideoService.swift        # Importar video: validar, guardar en disco, crear Video
 │   │       ├── AuthService.swift         # Registro y login
 │   │       ├── PasswordHasher.swift      # SHA256 + salt
 │   │       ├── ValidationService.swift   # Validaciones de formularios
 │   │       ├── AnalisisService.swift     # Persistencia/consulta de resultados del motor
 │   │       └── ViolacionMapper.swift     # ViolacionRegla (enum) <-> entidades CD
-│   │       (TODO: VideoService, CapturaService para AVFoundation)
+│   │       (TODO: CapturaService para la cámara en vivo)
+│   │
+│   ├── Integration/                       # Capa de integración (AVFoundation + Vision)
+│   │   ├── MuestreoDeFotogramas.swift    # Qué cuadros se analizan (tope de fps)
+│   │   ├── TraductorDePose.swift         # Vision (JointName) -> Fotograma del motor
+│   │   ├── ExtractorDePoses.swift        # Lee el video cuadro a cuadro + detector de pose (Vision)
+│   │   └── AnalizarVideoService.swift    # Caso de uso: video -> Vision -> motor -> Core Data
 │   │
 │   └── Presentation/
-│       ├── Screens/                  # Entrada, Inicio, Registro, Login (TODO: Captura, Resultado)
-│       ├── Components/               # AppTextField, PrimaryButton
+│       ├── Screens/                  # Entrada, Inicio, Registro, Login, ImportarVideo (TODO: Captura, Resultado)
+│       ├── Components/               # AppTextField, PrimaryButton, DescripcionDeViolacion
 │       └── Theme/                    # AppTheme
 │
 ├── VARPOWERTests/
-│   ├── ReglasIPFTests/ReglasSentadillaTests.swift
+│   ├── ReglasIPFTests/               # Sentadilla, Banca, PesoMuerto
 │   ├── CoreDataModelTests.swift
+│   ├── VideoServiceTests.swift
+│   ├── IntegracionVisionTests.swift  # Muestreo, traducción, extractor (detector falso)
+│   ├── AnalizarVideoServiceTests.swift
+│   ├── VideosDePrueba.swift          # Genera videos reales (sin personas) para los tests
 │   └── VARPOWERTests.swift
 └── VARPOWERUITests/
 ```
@@ -136,24 +147,32 @@ VARPOWER/                              # Raíz del repo
 
 4. **Métricas de violaciones** — cada violación guarda su valor medido (déficit de profundidad, desplazamiento de cadera, pausa real, velocidad pico), normalizado por la escala corporal. `ViolacionProfundidadInsuficiente.anguloReal` pasó a `deficitProfundidad` (migración liviana con `renamingIdentifier`).
 
+5. **Importar video desde la galería** (Punto 2, parte 1) — `VideoService` + `ImportarVideoView`. `Video.urlLocal` guarda solo el nombre del archivo (la ruta del contenedor de iOS puede cambiar). Archivos con protección completa y fuera del backup de iCloud.
+
+6. **Integración de Vision** (Punto 3) — implementada y probada con detector falso; **la detección real de pose está pendiente de probar en un iPhone físico** (ver "Limitaciones conocidas").
+   - `ExtractorVision`: AVAssetReader + `VNDetectHumanBodyPoseRequest`, con tope de cuadros por segundo y orientación según la transformación del video.
+   - `TraductorDePose`: `VNHumanBodyPoseObservation.JointName` → `NombreArticulacion`, descartando puntos de baja confianza (< 0.3).
+   - `AnalizarVideoService`: video → Vision → motor de reglas → Core Data. Rechaza (sin guardar nada) si no se detecta al atleta o si el motor no puede medir las reglas.
+   - Con varias personas en cuadro se elige a la de mayor confianza total.
+   - Botón **Analizar** en la lista de videos (provisorio, hasta tener `ResultadoView`).
+
 ### ⏳ **PENDIENTE:**
 
-4. **Captura con AVFoundation** (Punto 2 del roadmap)
-   - Cámara en vivo
-   - Importar video desde galería
-   - Guardar video en disco y crear entidad `Video`
+7. **Captura en vivo con la cámara** (Punto 2, parte 2) — solo se puede probar en un iPhone físico.
 
-5. **Integración de Vision** (Punto 3)
-   - Procesar video con `VNDetectHumanBodyPoseRequest`
-   - Traducir `VNHumanBodyPoseObservation.JointName` → `NombreArticulacion`
-   - Generar secuencia de `Fotograma` para el motor de reglas
-
-6. **Overlay 2D** (Punto 4)
+8. **Overlay 2D** (Punto 4)
    - Dibujar esqueleto sobre el video
    - Marcar fotogramas destacados (violaciones)
 
-7. **Conectar todo** (Punto 5)
-   - Flujo completo: captura → análisis → persistencia → visualización
+9. **Conectar todo** (Punto 5)
+   - Flujo completo: captura → análisis → persistencia → visualización (`ResultadoView`)
+
+### ⚠️ **Limitaciones conocidas**
+
+- **Vision no funciona en el simulador de iOS**: `VNDetectHumanBodyPoseRequest` falla con "Unable to setup request" (probado con imagen estática, CPU forzada y otras revisiones). El análisis real solo se puede probar en un iPhone físico. La app muestra un mensaje claro en ese caso, y los tests usan un detector falso.
+- **El CI (GitHub Actions) tampoco puede ejecutar Vision**, por la misma razón (corre en simulador).
+- Los umbrales de las reglas siguen sin calibrarse con video real.
+- Swift 6.2 con aislamiento MainActor por defecto: guardar closures `async` como propiedades produjo un segfault con AVFoundation; se usan protocolos (`MedidorDeVideo`, `ExtractorDePoses`, `DetectorDePose`).
 
 ---
 
@@ -382,7 +401,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 29 tests pasan (`ReglasSentadillaTests` x5, `ReglasBancaTests` x8, `ReglasPesoMuertoTests` x9, `CoreDataModelTests` x6, plantilla x2 — los de Core Data en `VARPOWERTests/`, los de reglas en `VARPOWERTests/ReglasIPFTests/`).
+✅ 70 tests pasan (25 de XCTest: reglas IPF y plantilla; 45 de Swift Testing: Core Data, `VideoService`, integración con Vision y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -478,20 +497,19 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 29
-- **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation
-- **Frameworks pendientes:** AVFoundation, Vision
+- **Tests escritos:** 70
+- **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation, AVFoundation, PhotosUI, Vision
 
 ---
 
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
-1. Captura de video con AVFoundation
-2. Integración de Vision
-3. Overlay 2D y `ResultadoView`
+1. Probar el análisis real en un iPhone físico con videos de levantamientos y calibrar umbrales
+2. `ResultadoView` con overlay 2D del esqueleto
+3. Captura en vivo con la cámara
 
 ---
 
-**Última actualización:** 08 de octubre de 2026 (build y tests OK)  
+**Última actualización:** 27 de octubre de 2026 (build y tests OK)  
 **Autor del documento:** Claude (Anthropic) + Alexis Guzmán  
 **Versión:** 1.0
