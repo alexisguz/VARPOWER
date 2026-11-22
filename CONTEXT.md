@@ -153,7 +153,7 @@ VARPOWER/                              # Raíz del repo
 
 5. **Importar video desde la galería** (Punto 2, parte 1) — `VideoService` + `ImportarVideoView`. `Video.urlLocal` guarda solo el nombre del archivo (la ruta del contenedor de iOS puede cambiar). Archivos con protección completa y fuera del backup de iCloud.
 
-6. **Integración de Vision** (Punto 3) — implementada y probada con detector falso; **la detección real de pose está pendiente de probar en un iPhone físico** (ver "Limitaciones conocidas").
+6. **Integración de Vision** (Punto 3) — implementada y **verificada en un iPhone 12 Pro** con un video real de sentadilla (los tests usan un detector falso, porque Vision no corre en el simulador) (ver "Limitaciones conocidas").
    - `ExtractorVision`: AVAssetReader + `VNDetectHumanBodyPoseRequest`, con tope de cuadros por segundo y orientación según la transformación del video.
    - `TraductorDePose`: `VNHumanBodyPoseObservation.JointName` → `NombreArticulacion`, descartando puntos de baja confianza (< 0.3).
    - `AnalizarVideoService`: video → Vision → motor de reglas → Core Data. Rechaza (sin guardar nada) si no se detecta al atleta o si el motor no puede medir las reglas.
@@ -168,6 +168,8 @@ VARPOWER/                              # Raíz del repo
    - Acepta un `rango` de segundos (el futuro recorte manual del atleta). El tramo se guarda en `Intento.inicioSegundos/finSegundos` y se muestra en el resultado.
    - **Flujo previsto: recorte manual primero, automático después.** El atleta saca a mano lo bruto (acomodar la barra, ponerse auriculares) y el automático afina el borde dentro de ese tramo. Por eso el `rango` se le pasa al **extractor**: Vision solo analiza ese tramo (más rápido y menos batería), y el filtro "¿apareció el atleta?" se mide dentro del rango, no sobre partes que el atleta ya descartó.
    - Caso real que motivó esto: sin recorte, el movimiento posterior al lockout se marcaba como "rebote en el fondo" (hay un test de regresión).
+
+8. **Ícono de la app** — una "V" blanca con una barra y discos en el rojo de acento, sobre fondo oscuro. Tres variantes en `Assets.xcassets/AppIcon.appiconset` (normal, oscuro y monocromático para íconos tintados de iOS), de 1024×1024 sin transparencia.
 
 ### ⏳ **PENDIENTE:**
 
