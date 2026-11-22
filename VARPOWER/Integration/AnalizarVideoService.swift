@@ -1,10 +1,12 @@
 import CoreData
 import Foundation
 
-enum ErrorDeAnalisis: LocalizedError {
+enum ErrorDeAnalisis: LocalizedError, Equatable {
     case archivoNoEncontrado
     case personaNoDetectada
     case datosInsuficientes
+    case movimientoNoDetectado(TipoLevantamiento)
+    case ascensoIncompleto
 
     var errorDescription: String? {
         switch self {
@@ -14,8 +16,19 @@ enum ErrorDeAnalisis: LocalizedError {
             return "No se detectó a un atleta en el video. Probá con buena iluminación, de cuerpo entero y con la cámara de costado."
         case .datosInsuficientes:
             return "No se pudieron medir todas las articulaciones necesarias. Probá con un ángulo lateral donde se vea el cuerpo completo."
+        case .movimientoNoDetectado(let tipo):
+            return "No se detectó un levantamiento de \(tipo.nombre.lowercased()) en el video. Revisá que hayas elegido el levantamiento correcto y que el movimiento se vea completo."
+        case .ascensoIncompleto:
+            return "El video termina antes de que completes el levantamiento. Elegí un video que incluya hasta que terminás de subir."
         }
     }
+}
+
+/// Lo que devuelve el análisis: el veredicto del motor y qué tramo del video se analizó.
+struct ResultadoDelAnalisis {
+    let validacion: ResultadoValidacion
+    let segmento: SegmentoDeIntento
+    let duracionDelVideo: TimeInterval
 }
 
 /// Caso de uso completo: video guardado → Vision → motor de reglas → Core Data.
@@ -38,21 +51,42 @@ struct AnalizarVideoService {
     /// Analiza un video ya importado y guarda el resultado como `Intento`.
     /// Si el video ya estaba analizado, el análisis anterior se reemplaza.
     ///
+    /// El video NO necesita estar recortado: se detecta solo dónde empieza y termina el levantamiento
+    /// (`segmentar`), y las reglas se aplican únicamente a ese tramo.
+    ///
+    /// - Parameter rango: Segundos del video donde buscar el levantamiento (por ejemplo, el recorte manual
+    ///   del atleta). Si es nil se busca en todo el video.
     /// - Throws: `ErrorDeAnalisis` si el video no sirve para analizar (no se guarda nada en ese caso).
     @discardableResult
-    func analizar(_ video: Video, tipo: TipoLevantamiento, fpsMaximo: Double = 30) async throws -> ResultadoValidacion {
+    func analizar(
+        _ video: Video,
+        tipo: TipoLevantamiento,
+        fpsMaximo: Double = 30,
+        rango: ClosedRange<TimeInterval>? = nil
+    ) async throws -> ResultadoDelAnalisis {
         let archivo = videoService.urlDelArchivo(de: video)
         guard FileManager.default.fileExists(atPath: archivo.path) else {
             throw ErrorDeAnalisis.archivoNoEncontrado
         }
 
-        let extraccion = try await extractor.extraer(de: archivo, fpsMaximo: fpsMaximo)
+        // El extractor analiza solo el rango pedido, así que "¿apareció el atleta?" se mide dentro de lo
+        // que el atleta eligió y no sobre partes del video que ya descartó (acomodar la cámara, etc.).
+        let extraccion = try await extractor.extraer(de: archivo, fpsMaximo: fpsMaximo, rango: rango)
         guard extraccion.cuadrosConPersona >= Self.cuadrosMinimosConPersona,
               extraccion.proporcionConPersona >= Self.proporcionMinimaConPersona else {
             throw ErrorDeAnalisis.personaNoDetectada
         }
 
-        let resultado = validar(tipo, secuencia: TraductorDePose.fotogramas(de: extraccion))
+        let fotogramas = TraductorDePose.fotogramas(de: extraccion)
+        let segmento: SegmentoDeIntento
+        switch segmentar(tipo, secuencia: fotogramas, rango: rango) {
+        case .success(let encontrado): segmento = encontrado
+        case .failure(.datosInsuficientes): throw ErrorDeAnalisis.datosInsuficientes
+        case .failure(.recorridoInsuficiente): throw ErrorDeAnalisis.movimientoNoDetectado(tipo)
+        case .failure(.ascensoIncompleto): throw ErrorDeAnalisis.ascensoIncompleto
+        }
+
+        let resultado = validar(tipo, secuencia: recortar(fotogramas, a: segmento))
         // Si el motor no pudo medir alguna regla, el resultado no es confiable: no se guarda como
         // si el levantamiento fuera válido o inválido.
         guard !resultado.violaciones.contains(.datosInsuficientes) else {
@@ -61,11 +95,17 @@ struct AnalizarVideoService {
 
         do {
             if let previo = video.intento { context.delete(previo) }
-            try AnalisisService(context: context).guardarAnalisis(resultado: resultado, video: video, tipo: tipo)
+            try AnalisisService(context: context).guardarAnalisis(
+                resultado: resultado,
+                video: video,
+                tipo: tipo,
+                inicioSegundos: segmento.inicio,
+                finSegundos: segmento.fin
+            )
         } catch {
             context.rollback()
             throw error
         }
-        return resultado
+        return ResultadoDelAnalisis(validacion: resultado, segmento: segmento, duracionDelVideo: video.duracionSegundos)
     }
 }

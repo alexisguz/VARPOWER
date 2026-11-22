@@ -27,7 +27,9 @@ enum ErrorDeExtraccion: LocalizedError {
 /// Recorre un video y devuelve las articulaciones detectadas en cada cuadro.
 /// Es un protocolo para poder reemplazarlo en los tests (no hay personas en los videos de prueba).
 nonisolated protocol ExtractorDePoses {
-    func extraer(de url: URL, fpsMaximo: Double) async throws -> ExtraccionDePoses
+    /// - Parameter rango: Segundos del video que se analizan (el recorte manual del atleta); nil = todo el video.
+    ///   Los timestamps de las muestras siempre son relativos al inicio del video completo.
+    func extraer(de url: URL, fpsMaximo: Double, rango: ClosedRange<TimeInterval>?) async throws -> ExtraccionDePoses
 }
 
 /// Detecta personas en un cuadro. Separado del lector de video para poder probar la lectura
@@ -62,7 +64,7 @@ nonisolated struct ExtractorVision: ExtractorDePoses {
 
     /// `@concurrent`: la lectura y la detección son pesadas y no deben correr en el hilo principal.
     @concurrent
-    func extraer(de url: URL, fpsMaximo: Double) async throws -> ExtraccionDePoses {
+    func extraer(de url: URL, fpsMaximo: Double, rango: ClosedRange<TimeInterval>?) async throws -> ExtraccionDePoses {
         let asset = AVURLAsset(url: url)
         guard let pista = try await asset.loadTracks(withMediaType: .video).first else {
             throw ErrorDeExtraccion.sinPistaDeVideo
@@ -93,6 +95,11 @@ nonisolated struct ExtractorVision: ExtractorDePoses {
             let origen = inicio ?? instante
             inicio = origen
             let timestamp = instante - origen
+            // Fuera del rango pedido no se gasta Vision: antes del inicio se salta, después del fin se termina.
+            if let rango {
+                if timestamp < rango.lowerBound { continue }
+                if timestamp > rango.upperBound { break }
+            }
             guard muestreo.debeProcesar(timestamp: timestamp) else { continue }
             analizados += 1
 

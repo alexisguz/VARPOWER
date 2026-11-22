@@ -191,7 +191,7 @@ struct ExtractorVisionTests {
         defer { try? FileManager.default.removeItem(at: carpeta) }
         let video = try await VideosDePrueba.crear(en: carpeta, segundos: 1, fps: 10)
 
-        let extraccion = try await ExtractorVision(detector: DetectorFijo(personas: [atleta])).extraer(de: video, fpsMaximo: 30)
+        let extraccion = try await ExtractorVision(detector: DetectorFijo(personas: [atleta])).extraer(de: video, fpsMaximo: 30, rango: nil)
 
         #expect(extraccion.cuadrosAnalizados == 10)
         #expect(extraccion.cuadrosConPersona == 10)
@@ -208,9 +208,23 @@ struct ExtractorVisionTests {
         defer { try? FileManager.default.removeItem(at: carpeta) }
         let video = try await VideosDePrueba.crear(en: carpeta, segundos: 2, fps: 10)
 
-        let extraccion = try await ExtractorVision(detector: DetectorFijo(personas: [atleta])).extraer(de: video, fpsMaximo: 5)
+        let extraccion = try await ExtractorVision(detector: DetectorFijo(personas: [atleta])).extraer(de: video, fpsMaximo: 5, rango: nil)
 
         #expect(extraccion.cuadrosAnalizados == 10)   // 2 s * 5 fps
+    }
+
+    @Test("Con un rango solo se analiza ese tramo, con los tiempos relativos al video completo")
+    func conRango() async throws {
+        let carpeta = try carpetaTemporal()
+        defer { try? FileManager.default.removeItem(at: carpeta) }
+        let video = try await VideosDePrueba.crear(en: carpeta, segundos: 3, fps: 10)   // cuadros en 0.0, 0.1 ... 2.9 s
+
+        let extraccion = try await ExtractorVision(detector: DetectorFijo(personas: [atleta])).extraer(de: video, fpsMaximo: 30, rango: 1.0...2.0)
+
+        #expect(extraccion.cuadrosAnalizados == 11)   // 1.0, 1.1 ... 2.0
+        let tiempos = extraccion.muestras.map(\.timestamp)
+        #expect(tiempos.allSatisfy { $0 >= 1.0 - 0.01 && $0 <= 2.0 + 0.01 }, "tiempos = \(tiempos)")
+        #expect(abs((tiempos.first ?? 0) - 1.0) < 0.01)
     }
 
     @Test("Un video donde no se detecta a nadie da cero muestras")
@@ -219,7 +233,7 @@ struct ExtractorVisionTests {
         defer { try? FileManager.default.removeItem(at: carpeta) }
         let video = try await VideosDePrueba.crear(en: carpeta, segundos: 1, fps: 10)
 
-        let extraccion = try await ExtractorVision(detector: DetectorFijo(personas: [])).extraer(de: video, fpsMaximo: 30)
+        let extraccion = try await ExtractorVision(detector: DetectorFijo(personas: [])).extraer(de: video, fpsMaximo: 30, rango: nil)
 
         #expect(extraccion.cuadrosAnalizados == 10)
         #expect(extraccion.cuadrosConPersona == 0)
@@ -233,7 +247,7 @@ struct ExtractorVisionTests {
         let video = try await VideosDePrueba.crear(en: carpeta, segundos: 1, fps: 10)
 
         await #expect(throws: ErrorDeExtraccion.self) {
-            try await ExtractorVision(detector: DetectorQueFalla()).extraer(de: video, fpsMaximo: 30)
+            try await ExtractorVision(detector: DetectorQueFalla()).extraer(de: video, fpsMaximo: 30, rango: nil)
         }
     }
 
@@ -244,7 +258,7 @@ struct ExtractorVisionTests {
         defer { try? FileManager.default.removeItem(at: archivo) }
 
         await #expect(throws: (any Error).self) {
-            try await ExtractorVision(detector: DetectorFijo(personas: [atleta])).extraer(de: archivo, fpsMaximo: 30)
+            try await ExtractorVision(detector: DetectorFijo(personas: [atleta])).extraer(de: archivo, fpsMaximo: 30, rango: nil)
         }
     }
 
@@ -256,10 +270,10 @@ struct ExtractorVisionTests {
 
         #if targetEnvironment(simulator)
         await #expect(throws: ErrorDeExtraccion.self) {
-            try await ExtractorVision().extraer(de: video, fpsMaximo: 30)
+            try await ExtractorVision().extraer(de: video, fpsMaximo: 30, rango: nil)
         }
         #else
-        let extraccion = try await ExtractorVision().extraer(de: video, fpsMaximo: 30)
+        let extraccion = try await ExtractorVision().extraer(de: video, fpsMaximo: 30, rango: nil)
         #expect(extraccion.cuadrosAnalizados == 10)
         #expect(extraccion.cuadrosConPersona == 0)
         #endif
