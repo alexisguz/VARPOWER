@@ -188,7 +188,7 @@ VARPOWER/                              # Raíz del repo
 
 - **Vision no funciona en el simulador de iOS**: `VNDetectHumanBodyPoseRequest` falla con "Unable to setup request" (probado con imagen estática, CPU forzada y otras revisiones). El análisis real solo se puede probar en un iPhone físico. La app muestra un mensaje claro en ese caso, y los tests usan un detector falso.
 - **El CI (GitHub Actions) tampoco puede ejecutar Vision**, por la misma razón (corre en simulador).
-- Los umbrales de las reglas y de la segmentación (banda de reposo 5%, recorrido mínimo 0.15, margen 0.2 s) siguen sin calibrarse con video real.
+- Los umbrales de las reglas y de la segmentación (rebote 5%, banda de reposo 5%, recorrido mínimo 0.15, margen 0.2 s) se calibraron con DOS videos reales de sentadilla (uno válido y uno con rebote). Falta calibrar con más casos y con profundidad insuficiente real. Con ruido de ±3% sobre un tramo plano, la medición del rebote queda al límite (4.9% contra 5%).
 - Swift 6.2 con aislamiento MainActor por defecto: guardar closures `async` como propiedades produjo un segfault con AVFoundation; se usan protocolos (`MedidorDeVideo`, `ExtractorDePoses`, `DetectorDePose`).
 
 ---
@@ -308,9 +308,12 @@ struct ResultadoValidacion {
    - Implementación: busca el frame más bajo y mide `(cadera.y - rodilla.y) / escalaCorporal`; negativo = profundidad ok
    - Violación: `.profundidadInsuficiente(deficit:)` (distancia vertical normalizada por la escala corporal; si ambos lados son medibles se informa el más cercano a cumplir)
 
-2. **Rebote:** No debe haber movimiento descendente después del punto más bajo
-   - Implementación: después del mínimo, no debe volver a bajar (tolerancia: 3% de `escalaCorporal()`)
+2. **Rebote:** No debe haber movimiento descendente durante el ascenso (`medirReboteDeLaCadera` + `verificarRebote`)
+   - Implementación (robusta al temblor de Vision): suaviza la cadera con una mediana de 0.12 s; después del fondo mide la bajada **desde el punto más alto alcanzado** (no cuadro a cuadro); y solo mira el **ascenso**, hasta que la cadera vuelve a la altura de pie (banda del 5%). Lo que pasa después del lockout no cuenta.
+   - Tolerancia: 5% de la distancia hombro-cadera. Calibrada con dos videos reales: uno válido (peor caída 0%) y uno con rebote real (peor caída ~21-24%), así que cualquier valor entre ~3% y ~20% funciona; 5% es conservador. Falta ver rebotes más chicos.
    - Violación: `.reboteEnFondo`
+   - Historia: la primera versión comparaba cuadro contra cuadro (3%) sobre datos crudos. Con dos videos reales falló en AMBOS sentidos: marcaba como rebote el balanceo de un atleta ya de pie (falso positivo) y NO detectaba un rebote real, porque era una bajada gradual que nunca llegaba al 3% entre dos cuadros (falso negativo). Hay un test (`SentadillasRealesTests`) que lo documenta.
+   - Datos reales de prueba: `VARPOWERTests/DatosReales.swift` guarda solo las COORDENADAS de las articulaciones de esos dos videos (sin imágenes ni video), tal como las entrega el extractor.
 
 #### **Press de Banca:**
 1. **Glúteos en el banco:** Los glúteos deben permanecer en contacto con el banco
@@ -418,7 +421,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 96 tests pasan (25 de XCTest: reglas IPF y plantilla; 71 de Swift Testing: Core Data, `VideoService`, integración con Vision, segmentación y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
+✅ 120 tests pasan (25 de XCTest: reglas IPF y plantilla; 95 de Swift Testing: Core Data, `VideoService`, integración con Vision, segmentación y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -514,7 +517,7 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 96
+- **Tests escritos:** 120
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation, AVFoundation, PhotosUI, Vision
 
 ---
