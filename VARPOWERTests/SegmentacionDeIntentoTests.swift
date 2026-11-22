@@ -315,9 +315,10 @@ struct SegmentacionDeIntentoTests {
         #expect(recortados.last!.timestamp <= s.fin)
     }
 
-    @Test("Regresión: sin recorte, el movimiento posterior se marca como rebote; con el recorte automático, la sentadilla es válida")
+    @Test("Regresión: el movimiento posterior al lockout no se marca como rebote, con o sin recorte")
     func regresionFalsoRebote() throws {
-        // Es el caso real que vimos en el iPhone: el video seguía después del lockout.
+        // Caso real: el video seguía después del lockout (el atleta se agacha a soltar el peso).
+        // Antes se marcaba como "rebote en el fondo"; la regla ahora solo mira el ascenso.
         let curva = sentadilla(alFinal: [
             Fase(duracion: 0.5, desde: 2, hasta: 2),
             Fase(duracion: 0.25, desde: 2, hasta: 1.6),   // se agacha rápido a soltar el peso
@@ -330,7 +331,7 @@ struct SegmentacionDeIntentoTests {
         let s = try segmentar(.sentadilla, secuencia: secuencia).get()
         let conRecorte = validarSentadilla(recortar(secuencia, a: s))
 
-        #expect(sinRecorte.violaciones.contains(.reboteEnFondo), "Sin recorte se esperaba el falso rebote: \(sinRecorte.violaciones)")
+        #expect(sinRecorte.esValido, "Sin recorte debería ser válida: \(sinRecorte.violaciones)")
         #expect(conRecorte.esValido, "Con recorte debería ser válida: \(conRecorte.violaciones)")
     }
 }

@@ -74,20 +74,6 @@ func indiceDelExtremo(_ serie: [MuestraTemporal], buscarMinimo: Bool) -> Int? {
     return mejorIndice
 }
 
-/// true si, desde "indice" en adelante, la serie vuelve a bajar más de
-/// "tolerancia" respecto al frame anterior — el patrón de un rebote o una
-/// pérdida de control.
-func hayMovimientoEnReversa(_ serie: [MuestraTemporal], desde indice: Int, tolerancia: Double) -> Bool {
-    guard indice < serie.count - 1 else { return false }
-    for i in (indice + 1)..<serie.count {
-        guard let anterior = serie[i - 1].punto, let actual = serie[i].punto else { continue }
-        if Double(actual.y) < Double(anterior.y) - tolerancia {
-            return true
-        }
-    }
-    return false
-}
-
 // MARK: - Puntos derivados (bilaterales y aproximados)
 
 /// Combina el lado izquierdo y derecho de una articulación: promedio si ambos

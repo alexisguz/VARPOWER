@@ -51,16 +51,74 @@ private func deficitProfundidad(
     return Double(pCadera.y - pRodilla.y) / escala
 }
 
-/// Después de llegar al punto más bajo del intento, la cadera no debería
-/// volver a bajar — eso es un rebote/doble rebote en el fondo.
-func verificarRebote(_ secuencia: [Fotograma]) -> ViolacionRegla? {
-    let serieCadera = extraerSerie(secuencia) { puntoBilateral($0, izquierda: .caderaIzquierda, derecha: .caderaDerecha) }
+/// Cuánto bajó la cadera de nuevo después del fondo, medido sobre la curva suavizada.
+struct MedicionDeRebote: Equatable {
+    /// Mayor bajada, en escalas corporales, desde el punto más alto alcanzado DESPUÉS del fondo.
+    let peorCaida: Double
+    let tiempoDeLaCaida: TimeInterval
+    let tiempoDelFondo: TimeInterval
+    /// Cuándo la cadera volvió a la altura de pie (fin del ascenso). nil si el video termina antes.
+    let tiempoDelRetorno: TimeInterval?
+}
 
-    guard let indiceMinimo = indiceDelExtremo(serieCadera, buscarMinimo: true),
-          let escala = escalaCorporal(secuencia[indiceMinimo]) else {
-        return .datosInsuficientes
+/// Mide el rebote en la cadera. Es más robusta que comparar cuadro contra cuadro:
+///  1. Suaviza la curva con una mediana corta (ignora el temblor de Vision y los cuadros sueltos erróneos).
+///  2. Mide la bajada desde el punto más alto alcanzado después del fondo (no entre dos cuadros seguidos),
+///     así una bajada real se detecta aunque ocurra de a poco.
+///  3. Solo mira el ASCENSO: desde el fondo hasta que la cadera vuelve a la altura de pie. Lo que pasa
+///     después (balanceo, dar un paso) ya no es parte del levantamiento.
+func medirReboteDeLaCadera(
+    _ secuencia: [Fotograma],
+    ventanaDeSuavizado: TimeInterval = 0.12,
+    bandaDeReposo: Double = 0.05
+) -> MedicionDeRebote? {
+    let escalas = secuencia.compactMap { escalaCorporal($0) }.filter { $0 > 0 }.sorted()
+    guard !escalas.isEmpty else { return nil }
+    let escala = escalas[escalas.count / 2]
+
+    let muestras = secuencia.compactMap { fotograma in
+        puntoBilateral(fotograma, izquierda: .caderaIzquierda, derecha: .caderaDerecha)
+            .map { (tiempo: fotograma.timestamp, altura: Double($0.y) / escala) }
+    }.sorted { $0.tiempo < $1.tiempo }
+    guard muestras.count >= 3 else { return nil }
+
+    let tiempos = muestras.map(\.tiempo)
+    let curva = suavizarConMediana(muestras.map(\.altura), tiempos: tiempos, ventana: ventanaDeSuavizado)
+    guard let fondo = curva.indices.min(by: { curva[$0] < curva[$1] }) else { return nil }
+
+    let referencia = curva[0...fondo].max() ?? curva[fondo]
+    let recorrido = referencia - curva[fondo]
+    guard recorrido > 0 else { return nil }
+
+    // Fin del ascenso: el primer cuadro después del fondo que vuelve a la banda de pie.
+    let umbralDePie = referencia - bandaDeReposo * recorrido
+    let retorno = curva.indices.first { $0 > fondo && curva[$0] >= umbralDePie }
+    let ultimo = retorno ?? (curva.count - 1)
+
+    var techo = curva[fondo]
+    var peor = 0.0
+    var tiempoDePeor = tiempos[fondo]
+    if fondo < ultimo {
+        for i in (fondo + 1)...ultimo {
+            techo = max(techo, curva[i])
+            if techo - curva[i] > peor {
+                peor = techo - curva[i]
+                tiempoDePeor = tiempos[i]
+            }
+        }
     }
+    return MedicionDeRebote(
+        peorCaida: peor,
+        tiempoDeLaCaida: tiempoDePeor,
+        tiempoDelFondo: tiempos[fondo],
+        tiempoDelRetorno: retorno.map { tiempos[$0] }
+    )
+}
 
-    let huboRebote = hayMovimientoEnReversa(serieCadera, desde: indiceMinimo, tolerancia: escala * 0.03)
-    return huboRebote ? .reboteEnFondo : nil
+/// Después de llegar al punto más bajo, la cadera no debería volver a bajar mientras el atleta sube:
+/// eso es un rebote (o doble rebote) en el fondo. La tolerancia (5% de la distancia hombro-cadera)
+/// es una estimación a calibrar con más video real.
+func verificarRebote(_ secuencia: [Fotograma], toleranciaRebote: Double = 0.05) -> ViolacionRegla? {
+    guard let medicion = medirReboteDeLaCadera(secuencia) else { return .datosInsuficientes }
+    return medicion.peorCaida > toleranciaRebote ? .reboteEnFondo : nil
 }

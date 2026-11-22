@@ -297,11 +297,11 @@ struct RecorteAutomaticoEnElAnalisisTests {
         #expect(intento.finSegundos == resultado.segmento.fin)
     }
 
-    @Test("Sin el recorte, ese mismo video se habría marcado como rebote (el problema original)")
+    @Test("El movimiento posterior al lockout no cuenta como rebote ni siquiera sin recorte (el problema original)")
     func elProblemaOriginal() {
         let fotogramas = TraductorDePose.fotogramas(de: videoSinRecortar(sobrante: agachadaPosterior))
 
-        #expect(validarSentadilla(fotogramas).violaciones.contains(.reboteEnFondo))
+        #expect(validarSentadilla(fotogramas).esValido)
     }
 
     @Test("Un video donde no hay movimiento se rechaza con un mensaje claro")
