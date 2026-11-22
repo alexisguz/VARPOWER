@@ -71,6 +71,9 @@ VARPOWER/                              # Raíz del repo
 │   │   └── RootView.swift             # Navegación principal
 │   │
 │   ├── Domain/
+│   │   ├── Segmentacion/              # Recorte automático del intento (dominio puro)
+│   │   │   ├── SegmentacionDeIntento.swift          # Algoritmo sobre una curva de altura
+│   │   │   └── SegmentacionPorLevantamiento.swift   # Qué punto seguir en cada levantamiento + recortar()
 │   │   └── ReglasIPF/                 # Motor de reglas (dominio puro)
 │   │       ├── TiposComunes.swift     # NombreArticulacion, Fotograma, ViolacionRegla, etc.
 │   │       ├── Geometria.swift        # Cálculos geométricos y temporales
@@ -111,6 +114,7 @@ VARPOWER/                              # Raíz del repo
 │   ├── CoreDataModelTests.swift
 │   ├── VideoServiceTests.swift
 │   ├── IntegracionVisionTests.swift  # Muestreo, traducción, extractor (detector falso)
+│   ├── SegmentacionDeIntentoTests.swift   # Curvas sintéticas: antes/después, temblor, repeticiones...
 │   ├── AnalizarVideoServiceTests.swift
 │   ├── VideosDePrueba.swift          # Genera videos reales (sin personas) para los tests
 │   └── VARPOWERTests.swift
@@ -149,18 +153,29 @@ VARPOWER/                              # Raíz del repo
 
 5. **Importar video desde la galería** (Punto 2, parte 1) — `VideoService` + `ImportarVideoView`. `Video.urlLocal` guarda solo el nombre del archivo (la ruta del contenedor de iOS puede cambiar). Archivos con protección completa y fuera del backup de iCloud.
 
-6. **Integración de Vision** (Punto 3) — implementada y probada con detector falso; **la detección real de pose está pendiente de probar en un iPhone físico** (ver "Limitaciones conocidas").
+6. **Integración de Vision** (Punto 3) — implementada y **verificada en un iPhone 12 Pro** con un video real de sentadilla (los tests usan un detector falso, porque Vision no corre en el simulador) (ver "Limitaciones conocidas").
    - `ExtractorVision`: AVAssetReader + `VNDetectHumanBodyPoseRequest`, con tope de cuadros por segundo y orientación según la transformación del video.
    - `TraductorDePose`: `VNHumanBodyPoseObservation.JointName` → `NombreArticulacion`, descartando puntos de baja confianza (< 0.3).
    - `AnalizarVideoService`: video → Vision → motor de reglas → Core Data. Rechaza (sin guardar nada) si no se detecta al atleta o si el motor no puede medir las reglas.
    - Con varias personas en cuadro se elige a la de mayor confianza total.
    - Botón **Analizar** en la lista de videos (provisorio, hasta tener `ResultadoView`).
 
+7. **Recorte automático del intento** — el video ya NO necesita estar recortado. `segmentar()` busca en la curva de altura de la cadera (sentadilla y peso muerto) o de la barra (press de banca) dónde empieza y termina el levantamiento, y las reglas se aplican solo a ese tramo:
+   - Suaviza con mediana móvil (0.2 s), ubica el fondo/pico, mide el recorrido y toma como referencia la posición inicial.
+   - **Inicio**: último momento dentro del 5% de la posición inicial antes del fondo. **Fin**: primer momento que vuelve a esa banda. Margen de 0.2 s a cada lado.
+   - Rechaza (sin guardar) si el recorrido es < 0.15 escalas corporales (`movimientoNoDetectado`) o si el video termina antes de completar el ascenso (`ascensoIncompleto`). Si recupera ≥ 85% del recorrido sin llegar a la banda, lo acepta marcando `ascensoCompleto = false`.
+   - Con varias repeticiones analiza la de mayor recorrido y avisa cuántas hubo (una repetición cuenta si llega al 60% del recorrido de la más profunda).
+   - Acepta un `rango` de segundos (el futuro recorte manual del atleta). El tramo se guarda en `Intento.inicioSegundos/finSegundos` y se muestra en el resultado.
+   - **Flujo previsto: recorte manual primero, automático después.** El atleta saca a mano lo bruto (acomodar la barra, ponerse auriculares) y el automático afina el borde dentro de ese tramo. Por eso el `rango` se le pasa al **extractor**: Vision solo analiza ese tramo (más rápido y menos batería), y el filtro "¿apareció el atleta?" se mide dentro del rango, no sobre partes que el atleta ya descartó.
+   - Caso real que motivó esto: sin recorte, el movimiento posterior al lockout se marcaba como "rebote en el fondo" (hay un test de regresión).
+
 8. **Ícono de la app** — una "V" blanca con una barra y discos en el rojo de acento, sobre fondo oscuro. Tres variantes en `Assets.xcassets/AppIcon.appiconset` (normal, oscuro y monocromático para íconos tintados de iOS), de 1024×1024 sin transparencia.
 
 ### ⏳ **PENDIENTE:**
 
-7. **Captura en vivo con la cámara** (Punto 2, parte 2) — solo se puede probar en un iPhone físico.
+7. **Recorte manual dentro de la app** — pantalla con línea de tiempo y dos manijas que guarda un rango de segundos y se lo pasa a `analizar(rango:)`.
+
+7b. **Captura en vivo con la cámara** (Punto 2, parte 2) — solo se puede probar en un iPhone físico.
 
 8. **Overlay 2D** (Punto 4)
    - Dibujar esqueleto sobre el video
@@ -173,7 +188,7 @@ VARPOWER/                              # Raíz del repo
 
 - **Vision no funciona en el simulador de iOS**: `VNDetectHumanBodyPoseRequest` falla con "Unable to setup request" (probado con imagen estática, CPU forzada y otras revisiones). El análisis real solo se puede probar en un iPhone físico. La app muestra un mensaje claro en ese caso, y los tests usan un detector falso.
 - **El CI (GitHub Actions) tampoco puede ejecutar Vision**, por la misma razón (corre en simulador).
-- Los umbrales de las reglas siguen sin calibrarse con video real.
+- Los umbrales de las reglas y de la segmentación (banda de reposo 5%, recorrido mínimo 0.15, margen 0.2 s) siguen sin calibrarse con video real.
 - Swift 6.2 con aislamiento MainActor por defecto: guardar closures `async` como propiedades produjo un segfault con AVFoundation; se usan protocolos (`MedidorDeVideo`, `ExtractorDePoses`, `DetectorDePose`).
 
 ---
@@ -403,7 +418,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 70 tests pasan (25 de XCTest: reglas IPF y plantilla; 45 de Swift Testing: Core Data, `VideoService`, integración con Vision y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
+✅ 96 tests pasan (25 de XCTest: reglas IPF y plantilla; 71 de Swift Testing: Core Data, `VideoService`, integración con Vision, segmentación y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -499,19 +514,20 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 70
+- **Tests escritos:** 96
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation, AVFoundation, PhotosUI, Vision
 
 ---
 
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
-1. Probar el análisis real en un iPhone físico con videos de levantamientos y calibrar umbrales
-2. `ResultadoView` con overlay 2D del esqueleto
-3. Captura en vivo con la cámara
+1. Probar el recorte automático en el iPhone con videos SIN recortar (y con errores a propósito) y calibrar umbrales
+2. Recorte manual dentro de la app (rango de segundos)
+3. `ResultadoView` con overlay 2D del esqueleto
+4. Captura en vivo con la cámara
 
 ---
 
-**Última actualización:** 27 de octubre de 2026 (build y tests OK)  
+**Última actualización:** 16 de noviembre de 2026 (build y tests OK)  
 **Autor del documento:** Claude (Anthropic) + Alexis Guzmán  
 **Versión:** 1.0
