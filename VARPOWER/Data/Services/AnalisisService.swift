@@ -12,11 +12,15 @@ struct AnalisisService {
     ///   - resultado: El resultado devuelto por el motor de reglas (dominio puro).
     ///   - video: La entidad Video que se analizó.
     ///   - tipo: El tipo de levantamiento detectado.
+    ///   - inicioSegundos: Inicio del intento dentro del video (0 si se analizó desde el principio).
+    ///   - finSegundos: Fin del intento dentro del video (la duración total si no se indica).
     /// - Throws: Error de Core Data si falla la persistencia.
     func guardarAnalisis(
         resultado: ResultadoValidacion,
         video: Video,
-        tipo: TipoLevantamiento
+        tipo: TipoLevantamiento,
+        inicioSegundos: Double = 0,
+        finSegundos: Double? = nil
     ) throws {
         // 1. Crear la entidad Intento
         let entity = NSEntityDescription.entity(forEntityName: "Intento", in: context)!
@@ -25,8 +29,8 @@ struct AnalisisService {
         intento.tipoLevantamiento = tipo.rawValue
         intento.timestamp = Date()
         intento.esValido = resultado.esValido
-        intento.inicioSegundos = 0.0  // TODO: Implementar segmentación temporal
-        intento.finSegundos = video.duracionSegundos
+        intento.inicioSegundos = inicioSegundos
+        intento.finSegundos = finSegundos ?? video.duracionSegundos
         intento.video = video
         
         // 2. Persistir las violaciones usando el mapper
