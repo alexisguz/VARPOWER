@@ -156,6 +156,8 @@ VARPOWER/                              # Raíz del repo
    - Con varias personas en cuadro se elige a la de mayor confianza total.
    - Botón **Analizar** en la lista de videos (provisorio, hasta tener `ResultadoView`).
 
+8. **Ícono de la app** — una "V" blanca con una barra y discos en el rojo de acento, sobre fondo oscuro. Tres variantes en `Assets.xcassets/AppIcon.appiconset` (normal, oscuro y monocromático para íconos tintados de iOS), de 1024×1024 sin transparencia.
+
 ### ⏳ **PENDIENTE:**
 
 7. **Captura en vivo con la cámara** (Punto 2, parte 2) — solo se puede probar en un iPhone físico.
