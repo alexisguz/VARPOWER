@@ -34,6 +34,8 @@ struct ImportarVideoView: View {
     @State private var mensajeDeError: String?
     @State private var analizandoID: UUID?
     @State private var resultadoDelAnalisis: String?
+    @State private var videoAnalizado: Video?
+    @State private var videoParaVer: Video?
 
     init(atleta: Atleta) {
         self.atleta = atleta
@@ -81,6 +83,10 @@ struct ImportarVideoView: View {
             }
             .padding(.top, 40)
         }
+        .fullScreenCover(item: $videoParaVer) { video in
+            AnalisisVisualView(video: video)
+                .environment(\.managedObjectContext, context)
+        }
         .onChange(of: seleccion) { _, nuevo in
             guard let nuevo else { return }
             Task { await importar(nuevo) }
@@ -97,6 +103,7 @@ struct ImportarVideoView: View {
             get: { resultadoDelAnalisis != nil },
             set: { if !$0 { resultadoDelAnalisis = nil } }
         )) {
+            Button("Ver análisis") { videoParaVer = videoAnalizado }
             Button("Aceptar", role: .cancel) {}
         } message: {
             Text(resultadoDelAnalisis ?? "")
@@ -123,6 +130,11 @@ struct ImportarVideoView: View {
                     if analizandoID == video.id {
                         ProgressView().tint(AppTheme.accent)
                     } else {
+                        if tieneAnalisisGuardado(video) {
+                            Button { videoParaVer = video } label: { Label("Ver", systemImage: "waveform.path.ecg") }
+                                .buttonStyle(.borderless)
+                                .foregroundColor(AppTheme.accent)
+                        }
                         Menu(video.estaAnalizado ? "Re-analizar" : "Analizar") {
                             ForEach(TipoLevantamiento.todos, id: \.self) { tipo in
                                 Button(tipo.nombre) { Task { await analizar(video, como: tipo) } }
@@ -164,11 +176,16 @@ struct ImportarVideoView: View {
         }
     }
 
+    private func tieneAnalisisGuardado(_ video: Video) -> Bool {
+        AlmacenDePoses(directorio: VideoService.directorioPorDefecto).existe(para: video.id)
+    }
+
     private func analizar(_ video: Video, como tipo: TipoLevantamiento) async {
         analizandoID = video.id
         defer { analizandoID = nil }
         do {
             let resultado = try await AnalizarVideoService(context: context).analizar(video, tipo: tipo)
+            videoAnalizado = video
             resultadoDelAnalisis = "\(tipo.nombre)\n\n\(resultado.resumen)"
         } catch {
             mensajeDeError = error.localizedDescription

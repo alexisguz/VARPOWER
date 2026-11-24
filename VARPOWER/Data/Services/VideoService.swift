@@ -152,11 +152,15 @@ struct VideoService {
         directorio.appending(path: video.urlLocal)
     }
 
-    /// Borra el archivo del disco y el registro (con su intento y violaciones, en cascada).
+    /// Borra el archivo del disco, los archivos asociados (como las posiciones guardadas `<id>.poses.json`)
+    /// y el registro (con su intento y violaciones, en cascada).
     func eliminarVideo(_ video: Video) throws {
-        let archivo = urlDelArchivo(de: video)
+        let prefijo = video.id.uuidString
+        let archivos = ((try? FileManager.default.contentsOfDirectory(atPath: directorio.path)) ?? [])
+            .filter { $0.hasPrefix(prefijo) }
+            .map { directorio.appending(path: $0) }
         context.delete(video)
         try context.save()
-        try? FileManager.default.removeItem(at: archivo)
+        for archivo in archivos { try? FileManager.default.removeItem(at: archivo) }
     }
 }

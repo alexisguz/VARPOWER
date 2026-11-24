@@ -36,6 +36,8 @@ struct AnalizarVideoService {
     let context: NSManagedObjectContext
     let videoService: VideoService
     let extractor: any ExtractorDePoses
+    /// Dónde se guardan las posiciones detectadas, para la pantalla de análisis visual.
+    let almacenDePoses: AlmacenDePoses
 
     /// Mínimo de cuadros con persona para que el análisis tenga sentido.
     static let cuadrosMinimosConPersona = 5
@@ -46,6 +48,7 @@ struct AnalizarVideoService {
         self.context = context
         self.videoService = videoService ?? VideoService(context: context)
         self.extractor = extractor ?? ExtractorVision()
+        self.almacenDePoses = AlmacenDePoses(directorio: self.videoService.directorio)
     }
 
     /// Analiza un video ya importado y guarda el resultado como `Intento`.
@@ -72,6 +75,9 @@ struct AnalizarVideoService {
         // El extractor analiza solo el rango pedido, así que "¿apareció el atleta?" se mide dentro de lo
         // que el atleta eligió y no sobre partes del video que ya descartó (acomodar la cámara, etc.).
         let extraccion = try await extractor.extraer(de: archivo, fpsMaximo: fpsMaximo, rango: rango)
+        // Se guardan siempre, incluso si el análisis se rechaza más abajo: sirven justamente para ver POR QUÉ
+        // no se pudo analizar. Si no se pueden guardar, el análisis sigue igual.
+        try? almacenDePoses.guardar(extraccion, rango: rango, para: video.id)
         guard extraccion.cuadrosConPersona >= Self.cuadrosMinimosConPersona,
               extraccion.proporcionConPersona >= Self.proporcionMinimaConPersona else {
             throw ErrorDeAnalisis.personaNoDetectada

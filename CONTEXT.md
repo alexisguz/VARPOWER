@@ -102,10 +102,19 @@ VARPOWER/                              # Raíz del repo
 │   │   ├── MuestreoDeFotogramas.swift    # Qué cuadros se analizan (tope de fps)
 │   │   ├── TraductorDePose.swift         # Vision (JointName) -> Fotograma del motor
 │   │   ├── ExtractorDePoses.swift        # Lee el video cuadro a cuadro + detector de pose (Vision)
+│   │   ├── AlmacenDePoses.swift          # Guarda/recupera las posiciones de cada video (<id>.poses.json)
 │   │   └── AnalizarVideoService.swift    # Caso de uso: video -> Vision -> motor -> Core Data
 │   │
 │   └── Presentation/
 │       ├── Screens/                  # Entrada, Inicio, Registro, Login, ImportarVideo (TODO: Captura, Resultado)
+│       ├── Analisis/                 # Pantalla de análisis visual (video + esqueleto + curva)
+│       │   ├── ModeloDeAnalisisVisual.swift   # Lógica pura: cuadro más cercano, marcas, veredicto
+│       │   ├── Esqueleto.swift                # Huesos y conversión Vision -> pantalla
+│       │   ├── GeometriaDelGrafico.swift      # Tiempo/altura <-> posición en el gráfico
+│       │   ├── ReproductorDeAnalisis.swift    # AVPlayer + instante actual
+│       │   ├── VideoConEsqueleto.swift        # Video con el esqueleto dibujado encima
+│       │   ├── GraficoDeAnalisis.swift        # Curva, tramo, marcas, cursor (arrastrable)
+│       │   └── AnalisisVisualView.swift       # La pantalla completa
 │       ├── Components/               # AppTextField, PrimaryButton, DescripcionDeViolacion
 │       └── Theme/                    # AppTheme
 │
@@ -115,6 +124,8 @@ VARPOWER/                              # Raíz del repo
 │   ├── VideoServiceTests.swift
 │   ├── IntegracionVisionTests.swift  # Muestreo, traducción, extractor (detector falso)
 │   ├── SegmentacionDeIntentoTests.swift   # Curvas sintéticas: antes/después, temblor, repeticiones...
+│   ├── AnalisisVisualTests.swift          # Almacén de poses, esqueleto, modelo y gráfico
+│   ├── SentadillasRealesTests.swift       # Reglas contra posiciones REALES (DatosReales)
 │   ├── AnalizarVideoServiceTests.swift
 │   ├── VideosDePrueba.swift          # Genera videos reales (sin personas) para los tests
 │   └── VARPOWERTests.swift
@@ -171,15 +182,18 @@ VARPOWER/                              # Raíz del repo
 
 8. **Ícono de la app** — una "V" blanca con una barra y discos en el rojo de acento, sobre fondo oscuro. Tres variantes en `Assets.xcassets/AppIcon.appiconset` (normal, oscuro y monocromático para íconos tintados de iOS), de 1024×1024 sin transparencia.
 
+9. **Pantalla de análisis visual** (el "overlay 2D" del roadmap) — el video con el esqueleto que detectó Vision dibujado cuadro a cuadro, y debajo la curva de la cadera (o la barra en banca) con el tramo analizado sombreado, el fondo/lockout y las violaciones marcadas, y un cursor que sigue el video (se arrastra para ir a cualquier momento). Controles: reproducir/pausar, velocidad (¼×, ½×, 1×), avance cuadro a cuadro, y un selector de levantamiento que recalcula todo. Se abre con el botón **Ver** de la lista de videos o desde el aviso del resultado.
+   - **Las posiciones se guardan** junto al video (`<id>.poses.json`, solo coordenadas, con protección completa y fuera del backup) apenas se extraen, **incluso si el análisis se rechaza**: sirven justamente para ver por qué. La pantalla lee ese archivo y recalcula el tramo y las reglas al abrirse, sin volver a pasar el video por Vision. Eliminar el video borra también ese archivo.
+   - Esqueleto en verde dentro del tramo analizado y en gris fuera; puntos naranjas = Vision con poca confianza (< 0.5).
+   - Videos analizados antes de esta función no tienen posiciones guardadas: hay que volver a analizarlos.
+
 ### ⏳ **PENDIENTE:**
 
 7. **Recorte manual dentro de la app** — pantalla con línea de tiempo y dos manijas que guarda un rango de segundos y se lo pasa a `analizar(rango:)`.
 
 7b. **Captura en vivo con la cámara** (Punto 2, parte 2) — solo se puede probar en un iPhone físico.
 
-8. **Overlay 2D** (Punto 4)
-   - Dibujar esqueleto sobre el video
-   - Marcar fotogramas destacados (violaciones)
+8. **Resultado final** (`ResultadoView`) para el usuario final: la pantalla de análisis visual es hoy una herramienta de calibración; falta una versión pensada para el atleta (más simple, con el veredicto y los consejos).
 
 9. **Conectar todo** (Punto 5)
    - Flujo completo: captura → análisis → persistencia → visualización (`ResultadoView`)
@@ -421,7 +435,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 120 tests pasan (25 de XCTest: reglas IPF y plantilla; 95 de Swift Testing: Core Data, `VideoService`, integración con Vision, segmentación y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
+✅ 155 tests pasan (25 de XCTest: reglas IPF y plantilla; 130 de Swift Testing: Core Data, `VideoService`, integración con Vision, segmentación y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -517,16 +531,16 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 120
+- **Tests escritos:** 155
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation, AVFoundation, PhotosUI, Vision
 
 ---
 
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
-1. Probar el recorte automático en el iPhone con videos SIN recortar (y con errores a propósito) y calibrar umbrales
+1. Probar la pantalla de análisis visual en el iPhone con videos propios (sentadilla alta, banca, peso muerto) y calibrar umbrales
 2. Recorte manual dentro de la app (rango de segundos)
-3. `ResultadoView` con overlay 2D del esqueleto
+3. `ResultadoView` para el atleta
 4. Captura en vivo con la cámara
 
 ---
