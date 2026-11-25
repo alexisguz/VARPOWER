@@ -166,20 +166,123 @@ struct SegmentacionDeIntentoTests {
         #expect(segmentarIntento(cortado, extremo: .minimo) == .failure(.ascensoIncompleto))
     }
 
-    @Test("Si recupera casi todo el recorrido pero no llega a la banda, se acepta marcando el ascenso como parcial")
+    @Test("Si recupera entre el 70% y el 85% del recorrido se acepta, marcando el ascenso como parcial")
     func ascensoParcial() throws {
-        // Termina de pie en 1.92 en vez de 2.0: dentro del 10% (fuera de la banda del 5%).
+        // Termina de pie en 1.80 en vez de 2.0: recuperó el 80% del recorrido.
         let casi = Curva.muestras([
             Fase(duracion: 2.0, desde: 2.0, hasta: 2.0),
             Fase(duracion: 1.5, desde: 2.0, hasta: 1.0),
             Fase(duracion: 0.3, desde: 1.0, hasta: 1.0),
-            Fase(duracion: 1.2, desde: 1.0, hasta: 1.92),
-            Fase(duracion: 1.5, desde: 1.92, hasta: 1.92)
+            Fase(duracion: 1.2, desde: 1.0, hasta: 1.80),
+            Fase(duracion: 1.5, desde: 1.80, hasta: 1.80)
         ])
 
         let s = try segmento(segmentarIntento(casi, extremo: .minimo))
 
         #expect(!s.ascensoCompleto)
+    }
+
+    @Test("Terminar unos centímetros distinto de como empezó (hasta el 15%) sigue siendo un levantamiento completo")
+    func finAsimetrico() throws {
+        // Empieza de pie en 2.0 y termina en 1.88: recuperó el 88%, que es normal (nunca se vuelve al mismo punto exacto).
+        let curva = Curva.muestras([
+            Fase(duracion: 2.0, desde: 2.0, hasta: 2.0),
+            Fase(duracion: 1.5, desde: 2.0, hasta: 1.0),
+            Fase(duracion: 0.3, desde: 1.0, hasta: 1.0),
+            Fase(duracion: 1.2, desde: 1.0, hasta: 1.88),
+            Fase(duracion: 2.0, desde: 1.88, hasta: 1.88)
+        ])
+
+        let s = try segmento(segmentarIntento(curva, extremo: .minimo))
+
+        #expect(s.ascensoCompleto)
+        #expect(s.fin > 4.7 && s.fin < 5.4, "fin = \(s.fin)")   // llega arriba a los ~5.0 s y se queda ahí
+    }
+
+    // MARK: - Qué extremo es el del levantamiento
+
+    @Test("Un fondo al final del video (el atleta se agacha y termina ahí) no se confunde con el levantamiento")
+    func fondoEnElBorde() throws {
+        // Una sentadilla completa (2.0 a 5.0 s) y, al final, el atleta se agacha MÁS profundo (0.4) y el video termina.
+        let curva = sentadilla(alFinal: [
+            Fase(duracion: 1.0, desde: 2, hasta: 2),
+            Fase(duracion: 1.0, desde: 2, hasta: 0.4)
+        ])
+
+        let s = try segmento(segmentarIntento(curva, extremo: .minimo))
+
+        #expect(s.tiempoDelExtremo > 3.4 && s.tiempoDelExtremo < 3.9, "El fondo debe ser el de la sentadilla (3.5 s), no el del borde: \(s.tiempoDelExtremo)")
+        #expect(s.fin < 5.5)
+    }
+
+    @Test("Un pico en el borde del video (el atleta festeja saltando) no se confunde con el lockout")
+    func picoEnElBorde() throws {
+        // Peso muerto: de pie (3.0) caminando hacia la barra, se agacha al piso (1.0), sube lento al lockout (2.0),
+        // baja la barra, y al final salta (el punto más alto de todo el video, 3.4) justo antes de que termine.
+        let curva = Curva.muestras([
+            Fase(duracion: 1.0, desde: 3.0, hasta: 3.0),
+            Fase(duracion: 1.0, desde: 3.0, hasta: 1.0),
+            Fase(duracion: 1.0, desde: 1.0, hasta: 1.0),
+            Fase(duracion: 2.5, desde: 1.0, hasta: 2.0),    // el tirón: de 3.0 s a 5.5 s
+            Fase(duracion: 1.5, desde: 2.0, hasta: 2.0),    // lockout sostenido: de 5.5 s a 7.0 s
+            Fase(duracion: 1.0, desde: 2.0, hasta: 1.0),    // baja la barra al piso: de 7.0 s a 8.0 s
+            Fase(duracion: 0.5, desde: 1.0, hasta: 1.0),
+            Fase(duracion: 0.5, desde: 1.0, hasta: 3.4)     // se para y salta (8.5 s a 9.0 s)
+        ])
+
+        let s = try segmento(segmentarIntento(curva, extremo: .maximo))
+
+        #expect(s.tiempoDelExtremo > 5.0 && s.tiempoDelExtremo < 7.1, "El pico debe ser el lockout (5.5 a 7.0 s), no el salto del final: \(s.tiempoDelExtremo)")
+        #expect(s.fin > 7.8 && s.fin < 8.6, "fin = \(s.fin)")   // la barra vuelve al piso hacia los 8.0 s
+        #expect(s.repeticionesDetectadas == 1)
+    }
+
+    @Test("El peso muerto termina cuando la barra vuelve al piso, aunque quede unos centímetros distinta")
+    func pesoMuertoTerminaEnElPiso() throws {
+        // La barra arranca en 1.0 y al bajarla queda en 1.12 (el 11% del recorrido de 1.0).
+        let curva = Curva.muestras([
+            Fase(duracion: 1.0, desde: 1.0, hasta: 1.0),
+            Fase(duracion: 1.5, desde: 1.0, hasta: 2.0),
+            Fase(duracion: 1.0, desde: 2.0, hasta: 2.0),
+            Fase(duracion: 1.0, desde: 2.0, hasta: 1.12),
+            Fase(duracion: 1.5, desde: 1.12, hasta: 1.12)
+        ])
+
+        let s = try segmento(segmentarIntento(curva, extremo: .maximo))
+
+        #expect(s.ascensoCompleto)
+        #expect(s.fin > 4.4 && s.fin < 5.2, "fin = \(s.fin)")   // vuelve a la altura final a los ~4.5 s
+    }
+
+    @Test("Una micro-oscilación dentro del mismo fondo no cuenta como otra repetición")
+    func microOscilacion() throws {
+        // Pausa larga en el fondo con temblor fuerte (±0.04): hay varios mínimos locales, pero es UNA repetición.
+        let curva = Curva.muestras([
+            Fase(duracion: 1.0, desde: 2, hasta: 2), Fase(duracion: 1.5, desde: 2, hasta: 1),
+            Fase(duracion: 2.0, desde: 1, hasta: 1), Fase(duracion: 1.2, desde: 1, hasta: 2),
+            Fase(duracion: 1.0, desde: 2, hasta: 2)
+        ], ruido: 0.04)
+
+        #expect(try segmento(segmentarIntento(curva, extremo: .minimo)).repeticionesDetectadas == 1)
+    }
+
+    // MARK: - Hueco en la señal
+
+    @Test("Con la señal continua el hueco es del tamaño de un cuadro")
+    func sinHueco() throws {
+        let s = try segmento(segmentarIntento(sentadilla(), extremo: .minimo))
+
+        #expect(s.huecoMaximoDeLaSenal < 0.05)
+    }
+
+    @Test("Si la señal se pierde durante el movimiento, se informa el hueco")
+    func conHueco() throws {
+        // Se quitan las muestras entre 3.0 s y 4.0 s (justo en el fondo y la subida).
+        let conHueco = sentadilla().filter { $0.timestamp < 3.0 || $0.timestamp > 4.0 }
+
+        let s = try segmento(segmentarIntento(conHueco, extremo: .minimo))
+
+        #expect(abs(s.huecoMaximoDeLaSenal - 1.0) < 0.1, "hueco = \(s.huecoMaximoDeLaSenal)")
     }
 
     // MARK: - Varias repeticiones

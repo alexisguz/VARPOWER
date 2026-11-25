@@ -7,6 +7,8 @@ enum ErrorDeAnalisis: LocalizedError, Equatable {
     case datosInsuficientes
     case movimientoNoDetectado(TipoLevantamiento)
     case ascensoIncompleto
+    /// Vision perdió de vista al atleta (o la barra) durante el levantamiento.
+    case senalInterrumpida(TipoLevantamiento)
 
     var errorDescription: String? {
         switch self {
@@ -20,6 +22,9 @@ enum ErrorDeAnalisis: LocalizedError, Equatable {
             return "No se detectó un levantamiento de \(tipo.nombre.lowercased()) en el video. Revisá que hayas elegido el levantamiento correcto y que el movimiento se vea completo."
         case .ascensoIncompleto:
             return "El video termina antes de que completes el levantamiento. Elegí un video que incluya hasta que terminás de subir."
+        case .senalInterrumpida(let tipo):
+            let que = tipo == .sentadilla ? "la cadera" : "la barra y las muñecas"
+            return "Durante el levantamiento la cámara pierde de vista \(que) por más de medio segundo, y así no se puede medir con confianza. Probá con otro ángulo, de modo que ningún disco, rack u otra persona tape al atleta."
         }
     }
 }
@@ -84,6 +89,12 @@ struct AnalizarVideoService {
         case .failure(.datosInsuficientes): throw ErrorDeAnalisis.datosInsuficientes
         case .failure(.recorridoInsuficiente): throw ErrorDeAnalisis.movimientoNoDetectado(tipo)
         case .failure(.ascensoIncompleto): throw ErrorDeAnalisis.ascensoIncompleto
+        }
+
+        // Si durante el levantamiento hay un hueco largo sin medir el punto que se sigue, cualquier regla que mida
+        // sobre esos cuadros estaría hablando de datos inventados: es mejor no dar veredicto.
+        guard segmento.huecoMaximoDeLaSenal <= ParametrosDeSegmentacion.porDefecto.huecoMaximoAceptable else {
+            throw ErrorDeAnalisis.senalInterrumpida(tipo)
         }
 
         let resultado = validar(tipo, secuencia: recortar(fotogramas, a: segmento))
