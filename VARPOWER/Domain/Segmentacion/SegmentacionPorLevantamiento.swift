@@ -7,7 +7,10 @@ import Foundation
 /// |---|---|---|
 /// | Sentadilla | cadera | baja al fondo y sube |
 /// | Press de banca | barra (muñecas) | baja al pecho y sube |
-/// | Peso muerto | cadera | sube al lockout y vuelve a bajar |
+/// | Peso muerto | barra (muñecas) | sube al lockout y vuelve a bajar al piso |
+///
+/// En el peso muerto se sigue la barra y no la cadera: la barra vuelve al piso al mismo nivel con el que empezó,
+/// mientras que la cadera termina a otra altura al bajar (los atletas la bajan distinto de como la subieron).
 func curvaDeAltura(_ tipo: TipoLevantamiento, secuencia: [Fotograma]) -> (serie: [MuestraDeAltura], extremo: TipoDeExtremo)? {
     // Escala = mediana de la distancia hombro-cadera: más estable que la de un solo cuadro.
     let escalas = secuencia.compactMap { escalaCorporal($0) }.filter { $0 > 0 }.sorted()
@@ -26,7 +29,7 @@ func curvaDeAltura(_ tipo: TipoLevantamiento, secuencia: [Fotograma]) -> (serie:
     case .pesoMuerto:
         extremo = .maximo
         serie = secuencia.compactMap { fotograma in
-            puntoBilateral(fotograma, izquierda: .caderaIzquierda, derecha: .caderaDerecha)
+            puntoBarra(fotograma)
                 .map { MuestraDeAltura(timestamp: fotograma.timestamp, altura: Double($0.y) / escala) }
         }
     case .pressBanca:

@@ -30,6 +30,10 @@ struct SegmentoDeIntento: Equatable {
     let ascensoCompleto: Bool
     /// Cuántas repeticiones se vieron en el tramo analizado. El segmento corresponde a la de mayor recorrido.
     let repeticionesDetectadas: Int
+    /// Mayor lapso, dentro del tramo, sin ninguna medición del punto que se sigue (la cadera o la barra).
+    /// Si es largo, Vision perdió de vista al atleta durante el levantamiento (un disco o un rack que lo tapa) y
+    /// lo que mida el motor no es confiable. Quien analiza decide qué hacer (ver `AnalizarVideoService`).
+    var huecoMaximoDeLaSenal: TimeInterval = 0
 
     var duracion: TimeInterval { fin - inicio }
 }
@@ -49,10 +53,16 @@ struct ParametrosDeSegmentacion {
     var ventanaDeSuavizado: TimeInterval = 0.2
     /// Fracción del recorrido considerada "reposo" respecto de la posición inicial (5%).
     var bandaDeReposo = 0.05
-    /// Si no se llega a la banda de reposo pero sí a recuperar el 85% del recorrido, se acepta como ascenso parcial.
-    var umbralDeAscensoParcial = 0.15
+    /// Fracción del recorrido que tiene que recuperar el atleta para considerar que terminó el movimiento (85%).
+    /// La posición final nunca es idéntica a la inicial (la barra queda unos centímetros distinta), por eso no se pide 100%.
+    var recuperacionCompleta = 0.85
+    /// Por debajo de esta fracción (70%) el video termina antes de que el atleta complete el movimiento: se rechaza.
+    /// Entre 70% y 85% se acepta, marcando el ascenso como parcial.
+    var recuperacionMinima = 0.70
     /// Recorrido mínimo, en escalas corporales, para considerar que hubo un levantamiento.
     var recorridoMinimo = 0.15
+    /// Hueco máximo (en segundos) sin mediciones del punto seguido dentro del tramo para dar el resultado por confiable.
+    var huecoMaximoAceptable: TimeInterval = 0.5
     /// Segundos que se agregan antes del inicio y después del fin, para no cortar justo sobre el movimiento.
     var margen: TimeInterval = 0.2
     var muestrasMinimas = 5
@@ -88,43 +98,83 @@ func segmentarIntento(
     let tiempos = muestras.map(\.timestamp)
     let curva = suavizarConMediana(muestras.map { $0.altura * signo }, tiempos: tiempos, ventana: parametros.ventanaDeSuavizado)
 
-    guard let indiceExtremo = curva.indices.min(by: { curva[$0] < curva[$1] }) else {
-        return .failure(.datosInsuficientes)
-    }
-    let referencia = curva[0...indiceExtremo].max() ?? curva[indiceExtremo]
+    guard let extremo = elegirExtremoPorProminencia(curva) else { return .failure(.datosInsuficientes) }
+    let indiceExtremo = extremo.indice
+    let referencia = extremo.maximoIzquierdo
     let recorrido = referencia - curva[indiceExtremo]
     guard recorrido >= parametros.recorridoMinimo else { return .failure(.recorridoInsuficiente) }
 
-    let umbralDeReposo = referencia - parametros.bandaDeReposo * recorrido
+    // ¿Cuánto del recorrido recuperó el atleta del lado derecho del extremo?
+    let recuperado = (extremo.maximoDerecho - curva[indiceExtremo]) / recorrido
+    guard recuperado >= parametros.recuperacionMinima else { return .failure(.ascensoIncompleto) }
+    let ascensoCompleto = recuperado >= parametros.recuperacionCompleta
 
     // Inicio: el último cuadro antes del extremo que todavía está en la banda de reposo inicial.
+    let banda = parametros.bandaDeReposo * recorrido
     var indiceInicio = indiceExtremo
-    while indiceInicio > 0 && curva[indiceInicio] < umbralDeReposo { indiceInicio -= 1 }
+    while indiceInicio > 0 && curva[indiceInicio] < referencia - banda { indiceInicio -= 1 }
 
-    // Fin: el primer cuadro después del extremo que vuelve a la banda de reposo.
+    // Fin: el primer cuadro después del extremo que llega a la banda de reposo FINAL. Esa referencia es la
+    // menos exigente entre la altura inicial y la más alta que alcanzó del lado derecho: así, si la barra
+    // termina unos centímetros más abajo que donde empezó, el fin se encuentra igual.
+    let referenciaFinal = min(referencia, extremo.maximoDerecho)
     var indiceFin = indiceExtremo
-    var ascensoCompleto = true
-    while indiceFin < curva.count && curva[indiceFin] < umbralDeReposo { indiceFin += 1 }
-    if indiceFin == curva.count {
-        // No llegó a la banda: se acepta si recuperó casi todo el recorrido, si no el video está cortado.
-        let umbralParcial = referencia - parametros.umbralDeAscensoParcial * recorrido
-        indiceFin = indiceExtremo
-        while indiceFin < curva.count && curva[indiceFin] < umbralParcial { indiceFin += 1 }
-        guard indiceFin < curva.count else { return .failure(.ascensoIncompleto) }
-        ascensoCompleto = false
-    }
+    while indiceFin < curva.count - 1 && curva[indiceFin] < referenciaFinal - banda { indiceFin += 1 }
+
+    let inicio = max(tiempos[0], tiempos[indiceInicio] - parametros.margen)
+    let fin = min(tiempos[tiempos.count - 1], tiempos[indiceFin] + parametros.margen)
+    let enElTramo = tiempos.filter { $0 >= inicio && $0 <= fin }
+    let hueco = zip(enElTramo, enElTramo.dropFirst()).map { $1 - $0 }.max() ?? 0
 
     return .success(SegmentoDeIntento(
-        inicio: max(tiempos[0], tiempos[indiceInicio] - parametros.margen),
-        fin: min(tiempos[tiempos.count - 1], tiempos[indiceFin] + parametros.margen),
+        inicio: inicio,
+        fin: fin,
         tiempoDelExtremo: tiempos[indiceExtremo],
         recorrido: recorrido,
         ascensoCompleto: ascensoCompleto,
-        repeticionesDetectadas: contarRepeticiones(curva)
+        repeticionesDetectadas: contarRepeticiones(curva: curva, prominencias: extremo.prominencias),
+        huecoMaximoDeLaSenal: hueco
     ))
 }
 
 // MARK: - Auxiliares
+
+/// Elige el extremo (el fondo de la curva) por su PROMINENCIA y no por ser el punto más bajo de todo el video.
+/// Prominencia = cuánto sube la curva a ambos lados del fondo antes de encontrar un punto más bajo (se toma el
+/// menor de los dos lados). Un fondo "de verdad" está rodeado de subidas; el punto más bajo del video puede
+/// estar en el borde (el atleta que camina hacia la barra, o que festeja al final) y entonces tiene prominencia 0.
+/// Devuelve el índice del fondo y la altura de referencia (el punto más alto de su lado izquierdo).
+struct ExtremoElegido {
+    let indice: Int
+    /// El punto más alto a la izquierda del fondo, antes de encontrar uno más bajo: la "posición inicial".
+    let maximoIzquierdo: Double
+    /// El punto más alto a la derecha del fondo, antes de encontrar uno más bajo: la "posición final".
+    let maximoDerecho: Double
+    /// Prominencia de cada cuadro (0 para los que no son fondo de nada).
+    let prominencias: [Double]
+}
+
+func elegirExtremoPorProminencia(_ curva: [Double]) -> ExtremoElegido? {
+    guard !curva.isEmpty else { return nil }
+    var prominencias = [Double](repeating: 0, count: curva.count)
+    var mejor: (indice: Int, izquierdo: Double, derecho: Double)?
+    var mejorProminencia = -Double.infinity
+    for i in curva.indices {
+        var maximoIzquierdo = curva[i]
+        var j = i - 1
+        while j >= 0 && curva[j] >= curva[i] { maximoIzquierdo = max(maximoIzquierdo, curva[j]); j -= 1 }
+        var maximoDerecho = curva[i]
+        j = i + 1
+        while j < curva.count && curva[j] >= curva[i] { maximoDerecho = max(maximoDerecho, curva[j]); j += 1 }
+        let prominencia = min(maximoIzquierdo, maximoDerecho) - curva[i]
+        prominencias[i] = prominencia
+        if prominencia > mejorProminencia + 1e-12 {
+            mejorProminencia = prominencia
+            mejor = (i, maximoIzquierdo, maximoDerecho)
+        }
+    }
+    return mejor.map { ExtremoElegido(indice: $0.indice, maximoIzquierdo: $0.izquierdo, maximoDerecho: $0.derecho, prominencias: prominencias) }
+}
 
 /// Mediana móvil centrada por TIEMPO (no por cantidad de cuadros, que varía con la frecuencia del video).
 /// La mediana, a diferencia del promedio, ignora un cuadro suelto donde Vision ubicó mal el punto.
@@ -141,22 +191,23 @@ func suavizarConMediana(_ valores: [Double], tiempos: [TimeInterval], ventana: T
     }
 }
 
-/// Cuenta las veces que el movimiento llega al fondo. Con histéresis (entra al 60% del recorrido, sale al 40%)
-/// para que el temblor cerca del umbral no cuente dos veces. La curva está orientada a "buscar un mínimo".
-func contarRepeticiones(_ curva: [Double]) -> Int {
-    guard let techo = curva.max(), let piso = curva.min(), techo - piso > 0 else { return 1 }
-    let recorrido = techo - piso
-    let entrada = techo - 0.6 * recorrido
-    let salida = techo - 0.4 * recorrido
+/// Cuenta las repeticiones: los fondos cuya prominencia es al menos el 60% de la del mejor. Un movimiento a
+/// medias, o un "fondo" en el borde del video (el atleta que camina o festeja), no cuenta. Dos fondos son
+/// repeticiones distintas solo si entre ellos la curva subió de verdad (al menos la mitad de la prominencia):
+/// una micro-oscilación dentro del mismo fondo no es otra repetición.
+func contarRepeticiones(curva: [Double], prominencias: [Double]) -> Int {
+    guard let maxima = prominencias.max(), maxima > 0 else { return 1 }
     var repeticiones = 0
-    var abajo = false
-    for valor in curva {
-        if !abajo && valor <= entrada {
-            abajo = true
+    var anterior: Int?
+    for (i, prominencia) in prominencias.enumerated() where prominencia >= 0.6 * maxima {
+        if let previo = anterior {
+            let entre = curva[(previo + 1)...i]
+            let subida = (entre.max() ?? curva[i]) - min(curva[previo], curva[i])
+            if subida >= 0.5 * maxima { repeticiones += 1 }
+        } else {
             repeticiones += 1
-        } else if abajo && valor >= salida {
-            abajo = false
         }
+        anterior = i
     }
     return max(repeticiones, 1)
 }
