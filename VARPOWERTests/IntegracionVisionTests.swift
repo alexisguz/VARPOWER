@@ -279,3 +279,160 @@ struct ExtractorVisionTests {
         #endif
     }
 }
+
+// MARK: - Giro de la imagen para atletas acostados
+
+@Suite("Giro adicional de la imagen")
+struct GiroAdicionalTests {
+
+    @Test("La orientación final suma el giro a la orientación del video")
+    func orientaciones() {
+        // Video sin girar (.up)
+        #expect(GiroAdicional.ninguno.orientacion(sobre: .up) == .up)
+        #expect(GiroAdicional.antihorario.orientacion(sobre: .up) == .left)
+        #expect(GiroAdicional.horario.orientacion(sobre: .up) == .right)
+        // Video vertical de iPhone (.right): girar en sentido antihorario lo deja derecho de nuevo.
+        #expect(GiroAdicional.ninguno.orientacion(sobre: .right) == .right)
+        #expect(GiroAdicional.antihorario.orientacion(sobre: .right) == .up)
+        #expect(GiroAdicional.horario.orientacion(sobre: .right) == .down)
+        // Los otros dos casos
+        #expect(GiroAdicional.antihorario.orientacion(sobre: .down) == .right)
+        #expect(GiroAdicional.horario.orientacion(sobre: .down) == .left)
+        #expect(GiroAdicional.antihorario.orientacion(sobre: .left) == .down)
+        #expect(GiroAdicional.horario.orientacion(sobre: .left) == .up)
+    }
+
+    /// Lo que hace Vision al girar la imagen: lleva un punto del encuadre original al girado.
+    private func girar(_ punto: CGPoint, _ giro: GiroAdicional) -> CGPoint {
+        switch giro {
+        case .ninguno: return punto
+        case .antihorario: return CGPoint(x: 1 - punto.y, y: punto.x)   // 90° antihorarios
+        case .horario: return CGPoint(x: punto.y, y: 1 - punto.x)       // 90° horarios
+        }
+    }
+
+    @Test("Devolver un punto al encuadre original deshace el giro")
+    func devolverDeshaceElGiro() {
+        let puntos = [CGPoint(x: 0.1, y: 0.2), CGPoint(x: 0.9, y: 0.4), CGPoint(x: 0.5, y: 0.5), CGPoint(x: 0, y: 1), CGPoint(x: 1, y: 0)]
+        for giro in GiroAdicional.allCases {
+            for punto in puntos {
+                let vuelta = giro.devolver(girar(punto, giro))
+                #expect(abs(vuelta.x - punto.x) < 1e-9 && abs(vuelta.y - punto.y) < 1e-9, "\(giro) \(punto) -> \(vuelta)")
+            }
+        }
+    }
+
+    @Test("Un atleta acostado con la cabeza a la derecha queda parado al girarlo en sentido antihorario")
+    func atletaAcostado() {
+        // Cabeza a la derecha del encuadre original (x alto) y los pies a la izquierda (x bajo), a media altura.
+        let cabeza = CGPoint(x: 0.9, y: 0.4)
+        let pies = CGPoint(x: 0.1, y: 0.4)
+
+        let cabezaGirada = girar(cabeza, .antihorario)
+        let piesGirados = girar(pies, .antihorario)
+
+        // Girada, la cabeza queda ARRIBA de los pies (Vision: Y hacia arriba).
+        #expect(cabezaGirada.y > piesGirados.y)
+        // Y lo que informa Vision en esa imagen se devuelve a su lugar original.
+        #expect(GiroAdicional.antihorario.devolver(cabezaGirada) == cabeza)
+    }
+
+    @Test("Solo se gira si mejora claramente la detección del torso")
+    func decision() {
+        // Sin giro ve bien: no se arriesga.
+        #expect(GiroAdicional.elegir(puntajes: [.ninguno: 5.0, .antihorario: 5.5, .horario: 1.0]) == .ninguno)
+        // Gira solo si mejora al menos 1.25 veces Y al menos 0.5 en el puntaje.
+        #expect(GiroAdicional.elegir(puntajes: [.ninguno: 1.4, .antihorario: 2.6, .horario: 0.8]) == .antihorario)   // el caso del video de banca
+        #expect(GiroAdicional.elegir(puntajes: [.ninguno: 1.4, .antihorario: 1.6, .horario: 0.8]) == .ninguno)       // mejora chica
+        #expect(GiroAdicional.elegir(puntajes: [.ninguno: 0.1, .antihorario: 0.4, .horario: 0.0]) == .ninguno)       // mejora de 0.3: es ruido
+        // Elige el mejor de los dos giros.
+        #expect(GiroAdicional.elegir(puntajes: [.ninguno: 1.0, .antihorario: 2.0, .horario: 3.5]) == .horario)
+        // Sin datos no se gira.
+        #expect(GiroAdicional.elegir(puntajes: [:]) == .ninguno)
+    }
+}
+
+/// Detector que "ve" a un atleta acostado SOLO si la imagen se gira: devuelve las posiciones en el encuadre girado,
+/// como lo hace Vision, y anota con qué orientación se lo llamó.
+nonisolated final class DetectorQueNecesitaGiro: DetectorDePose, @unchecked Sendable {
+    private(set) var orientacionesRecibidas: [CGImagePropertyOrientation] = []
+    let giroElegido: GiroAdicional
+    /// Posiciones en el encuadre ORIGINAL (cabeza a la derecha).
+    let cadera = CGPoint(x: 0.5, y: 0.4)
+    let hombro = CGPoint(x: 0.8, y: 0.45)
+
+    init(giroElegido: GiroAdicional) { self.giroElegido = giroElegido }
+
+    func elegirGiro(para url: URL, rango: ClosedRange<TimeInterval>?) async -> GiroAdicional { giroElegido }
+
+    func detectar(en cuadro: CMSampleBuffer, orientacion: CGImagePropertyOrientation) throws -> [[VNHumanBodyPoseObservation.JointName: PuntoDetectado]] {
+        orientacionesRecibidas.append(orientacion)
+        func girado(_ p: CGPoint) -> CGPoint {
+            switch giroElegido {
+            case .ninguno: return p
+            case .antihorario: return CGPoint(x: 1 - p.y, y: p.x)
+            case .horario: return CGPoint(x: p.y, y: 1 - p.x)
+            }
+        }
+        return [[
+            .leftHip: PuntoDetectado(ubicacion: girado(cadera), confianza: 0.9),
+            .leftShoulder: PuntoDetectado(ubicacion: girado(hombro), confianza: 0.9)
+        ]]
+    }
+}
+
+@MainActor
+@Suite("Extractor con giro", .serialized)
+struct ExtractorConGiroTests {
+
+    private func carpetaTemporal() throws -> URL {
+        let carpeta = FileManager.default.temporaryDirectory.appending(path: "ExtractorGiroTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        return carpeta
+    }
+
+    @Test("Con giro, Vision recibe la imagen girada y las posiciones vuelven al encuadre original")
+    func devuelveLasPosicionesAlEncuadreOriginal() async throws {
+        let carpeta = try carpetaTemporal()
+        defer { try? FileManager.default.removeItem(at: carpeta) }
+        let video = try await VideosDePrueba.crear(en: carpeta, segundos: 1, fps: 10)
+        let detector = DetectorQueNecesitaGiro(giroElegido: .antihorario)
+
+        let extraccion = try await ExtractorVision(detector: detector).extraer(de: video, fpsMaximo: 30, rango: nil)
+
+        // Vision recibió la orientación girada (el video de prueba no tiene rotación: .up -> .left).
+        #expect(Set(detector.orientacionesRecibidas) == [.left])
+        // Y la app ve las posiciones en el encuadre original, como si nunca se hubiera girado.
+        let muestra = try #require(extraccion.muestras.first)
+        let cadera = try #require(muestra.articulaciones[.leftHip]?.ubicacion)
+        let hombro = try #require(muestra.articulaciones[.leftShoulder]?.ubicacion)
+        #expect(abs(cadera.x - detector.cadera.x) < 1e-9 && abs(cadera.y - detector.cadera.y) < 1e-9)
+        #expect(abs(hombro.x - detector.hombro.x) < 1e-9 && abs(hombro.y - detector.hombro.y) < 1e-9)
+    }
+
+    @Test("Sin giro todo queda como antes")
+    func sinGiro() async throws {
+        let carpeta = try carpetaTemporal()
+        defer { try? FileManager.default.removeItem(at: carpeta) }
+        let video = try await VideosDePrueba.crear(en: carpeta, segundos: 1, fps: 10)
+        let detector = DetectorQueNecesitaGiro(giroElegido: .ninguno)
+
+        let extraccion = try await ExtractorVision(detector: detector).extraer(de: video, fpsMaximo: 30, rango: nil)
+
+        #expect(Set(detector.orientacionesRecibidas) == [.up])
+        let cadera = try #require(extraccion.muestras.first?.articulaciones[.leftHip]?.ubicacion)
+        #expect(cadera == detector.cadera)
+    }
+
+    @Test("Un detector que no sabe de giros (como los de los tests anteriores) no gira nada")
+    func detectorSinGiro() async throws {
+        let carpeta = try carpetaTemporal()
+        defer { try? FileManager.default.removeItem(at: carpeta) }
+        let video = try await VideosDePrueba.crear(en: carpeta, segundos: 1, fps: 10)
+        let persona: [VNHumanBodyPoseObservation.JointName: PuntoDetectado] = [.leftHip: PuntoDetectado(ubicacion: CGPoint(x: 0.3, y: 0.6), confianza: 0.9)]
+
+        let extraccion = try await ExtractorVision(detector: DetectorFijo(personas: [persona])).extraer(de: video, fpsMaximo: 30, rango: nil)
+
+        #expect(extraccion.muestras.first?.articulaciones[.leftHip]?.ubicacion == CGPoint(x: 0.3, y: 0.6))
+    }
+}

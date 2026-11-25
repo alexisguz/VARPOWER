@@ -160,16 +160,24 @@ VARPOWER/                              # Raíz del repo
    - Con varias personas en cuadro se elige a la de mayor confianza total.
    - Botón **Analizar** en la lista de videos (provisorio, hasta tener `ResultadoView`).
 
-7. **Recorte automático del intento** — el video ya NO necesita estar recortado. `segmentar()` busca en la curva de altura de la cadera (sentadilla y peso muerto) o de la barra (press de banca) dónde empieza y termina el levantamiento, y las reglas se aplican solo a ese tramo:
+7. **Recorte automático del intento** — el video ya NO necesita estar recortado. `segmentar()` busca en una curva de altura (la cadera en sentadilla; la barra —las muñecas— en press de banca y peso muerto) dónde empieza y termina el levantamiento, y las reglas se aplican solo a ese tramo:
    - Suaviza con mediana móvil (0.2 s), ubica el fondo/pico, mide el recorrido y toma como referencia la posición inicial.
-   - **Inicio**: último momento dentro del 5% de la posición inicial antes del fondo. **Fin**: primer momento que vuelve a esa banda. Margen de 0.2 s a cada lado.
-   - Rechaza (sin guardar) si el recorrido es < 0.15 escalas corporales (`movimientoNoDetectado`) o si el video termina antes de completar el ascenso (`ascensoIncompleto`). Si recupera ≥ 85% del recorrido sin llegar a la banda, lo acepta marcando `ascensoCompleto = false`.
-   - Con varias repeticiones analiza la de mayor recorrido y avisa cuántas hubo (una repetición cuenta si llega al 60% del recorrido de la más profunda).
+   - **El extremo (fondo o pico) se elige por PROMINENCIA**, no por ser el punto más extremo de todo el video: es el que está rodeado de subidas a ambos lados. Un extremo en el borde del video (el atleta que camina hacia la barra, o que festeja saltando al final) tiene prominencia cero y no se confunde con el levantamiento.
+   - **Inicio**: último momento dentro del 5% de la posición inicial antes del fondo. **Fin**: primer momento que llega a la banda de reposo FINAL, medida contra la menor de la altura inicial y la más alta que alcanzó del lado derecho (la posición final nunca es idéntica a la inicial). Margen de 0.2 s a cada lado.
+   - Rechaza (sin guardar) si el recorrido es < 0.15 escalas corporales (`movimientoNoDetectado`) o si recupera menos del 70% del recorrido (`ascensoIncompleto`). Entre 70% y 85% lo acepta marcando `ascensoCompleto = false`.
+   - Con varias repeticiones analiza la de mayor recorrido y avisa cuántas hubo (una repetición cuenta si su prominencia es al menos el 60% de la mejor; dos fondos son repeticiones distintas solo si entre ellos la curva subió de verdad).
    - Acepta un `rango` de segundos (el futuro recorte manual del atleta). El tramo se guarda en `Intento.inicioSegundos/finSegundos` y se muestra en el resultado.
    - **Flujo previsto: recorte manual primero, automático después.** El atleta saca a mano lo bruto (acomodar la barra, ponerse auriculares) y el automático afina el borde dentro de ese tramo. Por eso el `rango` se le pasa al **extractor**: Vision solo analiza ese tramo (más rápido y menos batería), y el filtro "¿apareció el atleta?" se mide dentro del rango, no sobre partes que el atleta ya descartó.
    - Caso real que motivó esto: sin recorte, el movimiento posterior al lockout se marcaba como "rebote en el fondo" (hay un test de regresión).
 
 8. **Ícono de la app** — una "V" blanca con una barra y discos en el rojo de acento, sobre fondo oscuro. Tres variantes en `Assets.xcassets/AppIcon.appiconset` (normal, oscuro y monocromático para íconos tintados de iOS), de 1024×1024 sin transparencia.
+
+10. **Robustez con videos reales de peso muerto y banca** (a partir de dos videos reales que fallaban):
+   - **Peso muerto sigue la barra** (muñecas) y no la cadera: la barra vuelve al piso al mismo nivel con el que empezó; la cadera termina a otra altura al bajar.
+   - **Giro automático de la imagen** (`GiroAdicional`): Vision casi no detecta a un atleta ACOSTADO (confianza ~0.15 en hombros y caderas, porque se entrena con personas de pie). El extractor prueba 8 cuadros del video con la imagen sin girar y girada ±90°, y si girarla mejora claramente (≥ 1.25× y ≥ 0.5 de puntaje del torso) la usa; las posiciones se devuelven al encuadre original. En el video de banca la confianza de los hombros pasó de 0.2 a 0.7. Los cuadros de prueba se piden con tolerancia cero (si no, el generador devuelve cuadros clave repetidos).
+   - **Control de la señal** (`huecoMaximoDeLaSenal`): si dentro del tramo hay un hueco de más de 0.5 s sin medir el punto que se sigue (un disco que tapa las muñecas, por ejemplo), el análisis se rechaza con `senalInterrumpida` y un mensaje que explica qué hacer, en vez de dar un veredicto con datos inventados.
+   - **Reglas de banca rediseñadas** con lo que mostraron los datos reales: la **pausa** ya no mide la distancia a un "pecho" aproximado por el punto medio de los hombros (daba 0.5 escalas aun con la barra apoyada: la regla no podía cumplirse nunca) sino cuánto tiempo seguido la barra permanece a menos del 5% de su recorrido sobre su propio punto más bajo (el pecho es un tope mecánico). Los **glúteos** solo cuentan si la cadera SUBE (no si se desliza), medida sobre la curva suavizada y contra la mediana de los primeros cuadros (antes: distancia contra un solo cuadro, en cualquier dirección, y daba 0.12 aun con la cadera quieta).
+   - Datos reales de prueba: `DatosRealesCompletos.swift` (peso muerto de frente y banca con el brazo tapado, 12 articulaciones a 15 fps, solo coordenadas).
 
 ### ⏳ **PENDIENTE:**
 
@@ -188,6 +196,15 @@ VARPOWER/                              # Raíz del repo
 
 - **Vision no funciona en el simulador de iOS**: `VNDetectHumanBodyPoseRequest` falla con "Unable to setup request" (probado con imagen estática, CPU forzada y otras revisiones). El análisis real solo se puede probar en un iPhone físico. La app muestra un mensaje claro en ese caso, y los tests usan un detector falso.
 - **El CI (GitHub Actions) tampoco puede ejecutar Vision**, por la misma razón (corre en simulador).
+- **Press de banca de costado con el disco entre la cámara y el brazo: no se puede analizar.** Vision pierde los codos y las muñecas durante la bajada, el contacto y la subida (confianza 0), y un dato aislado en el fondo era casi seguro un error. La app lo rechaza con un mensaje. Falta probar con un ángulo donde el disco no tape el brazo (ver "Cámara recomendada").
+- **Peso muerto filmado de frente**: el recorte funciona, pero el ángulo de la rodilla (regla del bloqueo) NO se puede medir de frente (cadera-rodilla-tobillo quedan alineados: ~180° siempre, así que la regla nunca falla). Para peso muerto hay que filmar de costado.
+- La **pausa en el pecho** está calibrada solo con curvas sintéticas (falta un video real de banca con las muñecas visibles todo el movimiento).
+
+### 🎥 **Cámara recomendada**
+
+- **Sentadilla y peso muerto**: de costado, a la altura de la cadera, a 2.5-3 m, con el atleta ocupando al menos la mitad del alto del cuadro y el cuerpo completo a la vista.
+- **Press de banca**: de costado o en ángulo de 3/4, a la altura del banco, pero SIN que el disco más cercano tape el brazo (si se ve el brazo atravesado por el disco, correr la cámara hacia los pies o la cabecera). Celular en horizontal. Nadie más en el cuadro (quien cuida la barra puede confundirse con el atleta).
+- Celular quieto (apoyado o en trípode), buena luz, ropa que contraste con el fondo.
 - Los umbrales de las reglas y de la segmentación (rebote 5%, banda de reposo 5%, recorrido mínimo 0.15, margen 0.2 s) se calibraron con DOS videos reales de sentadilla (uno válido y uno con rebote). Falta calibrar con más casos y con profundidad insuficiente real. Con ruido de ±3% sobre un tramo plano, la medición del rebote queda al límite (4.9% contra 5%).
 - Swift 6.2 con aislamiento MainActor por defecto: guardar closures `async` como propiedades produjo un segfault con AVFoundation; se usan protocolos (`MedidorDeVideo`, `ExtractorDePoses`, `DetectorDePose`).
 
@@ -421,7 +438,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 120 tests pasan (25 de XCTest: reglas IPF y plantilla; 95 de Swift Testing: Core Data, `VideoService`, integración con Vision, segmentación y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
+✅ 157 tests pasan (25 de XCTest: reglas IPF y plantilla; 132 de Swift Testing: Core Data, `VideoService`, integración con Vision, segmentación y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -517,20 +534,20 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 120
+- **Tests escritos:** 157
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation, AVFoundation, PhotosUI, Vision
 
 ---
 
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
-1. Probar el recorte automático en el iPhone con videos SIN recortar (y con errores a propósito) y calibrar umbrales
+1. Grabar press de banca con un ángulo donde el disco no tape el brazo y peso muerto de costado, y calibrar con eso las reglas de banca y del peso muerto
 2. Recorte manual dentro de la app (rango de segundos)
-3. `ResultadoView` con overlay 2D del esqueleto
+3. `ResultadoView` para el atleta
 4. Captura en vivo con la cámara
 
 ---
 
-**Última actualización:** 16 de noviembre de 2026 (build y tests OK)  
+**Última actualización:** 24 de noviembre de 2026 (build y tests OK)  
 **Autor del documento:** Claude (Anthropic) + Alexis Guzmán  
 **Versión:** 1.0

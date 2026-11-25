@@ -109,21 +109,11 @@ func escalaCorporal(_ fotograma: Fotograma) -> Double? {
     return hombro.distancia(hasta: cadera)
 }
 
-/// Vision no detecta la barra ni el pecho como objetos — se aproximan con
-/// puntos del cuerpo. La barra ≈ punto medio de las muñecas (agarre simétrico,
-/// exigido por el reglamento). El "pecho" ≈ punto medio de los hombros
-/// (aproximación menos precisa, a calibrar con video real).
+/// Vision no detecta la barra como objeto — se aproxima con puntos del cuerpo:
+/// la barra ≈ punto medio de las muñecas (agarre simétrico, exigido por el reglamento).
+/// Cuando un disco o el propio cuerpo tapa las muñecas, no hay medición (nil).
 func puntoBarra(_ fotograma: Fotograma) -> CGPoint? {
     puntoBilateral(fotograma, izquierda: .muñecaIzquierda, derecha: .muñecaDerecha)
-}
-
-func puntoPecho(_ fotograma: Fotograma) -> CGPoint? {
-    puntoBilateral(fotograma, izquierda: .hombroIzquierdo, derecha: .hombroDerecho)
-}
-
-func estaTocandoElPecho(_ fotograma: Fotograma, escala: Double) -> Bool? {
-    guard let barra = puntoBarra(fotograma), let pecho = puntoPecho(fotograma) else { return nil }
-    return barra.distancia(hasta: pecho) < escala * 0.15 // umbral a calibrar con video real
 }
 
 /// Ángulo de la rodilla (cadera-rodilla-tobillo, con la rodilla como vértice)
