@@ -24,8 +24,10 @@ struct ModeloDeAnalisisVisual {
     let fotogramas: [Fotograma]
     /// Altura del punto que se sigue (cadera o barra), en escalas corporales: la curva del gráfico.
     let curva: [MuestraDeAltura]
-    let segmento: Result<SegmentoDeIntento, ErrorDeSegmentacion>
-    /// nil si no se pudo encontrar el intento.
+    let evaluacion: Result<EvaluacionDeIntento, ErrorDeEvaluacion>
+    /// Peso muerto: velocidad máxima de bajada (escalas por segundo). Solo informativa.
+    let velocidadDeBajada: Double?
+    /// nil si no se pudo evaluar el intento.
     let validacion: ResultadoValidacion?
     let marcas: [MarcaDeAnalisis]
     /// Duración que abarca el gráfico (la del video, si se conoce).
@@ -38,15 +40,16 @@ struct ModeloDeAnalisisVisual {
         self.curva = curvaDeAltura(tipo, secuencia: fotogramas)?.serie ?? []
         self.duracion = max(duracionDelVideo ?? 0, muestras.last?.timestamp ?? 0)
 
-        let resultadoDeSegmentacion = segmentar(tipo, secuencia: fotogramas)
-        self.segmento = resultadoDeSegmentacion
-        if case .success(let tramo) = resultadoDeSegmentacion {
-            let enElTramo = recortar(fotogramas, a: tramo)
-            let reglas = validar(tipo, secuencia: enElTramo)
-            self.validacion = reglas
-            self.marcas = Self.calcularMarcas(tipo: tipo, tramo: tramo, reglas: reglas, enElTramo: enElTramo)
+        let evaluacion = evaluarIntento(tipo, secuencia: fotogramas)
+        self.evaluacion = evaluacion
+        if case .success(let evaluado) = evaluacion {
+            self.validacion = evaluado.validacion
+            self.velocidadDeBajada = tipo == .pesoMuerto && evaluado.suelta == nil
+                ? velocidadMaximaDeBajada(recortar(fotogramas, a: evaluado.segmento)) : nil
+            self.marcas = Self.calcularMarcas(tipo: tipo, evaluacion: evaluado, enElTramo: recortar(fotogramas, a: evaluado.segmento))
         } else {
             self.validacion = nil
+            self.velocidadDeBajada = nil
             self.marcas = []
         }
     }
@@ -54,7 +57,7 @@ struct ModeloDeAnalisisVisual {
     // MARK: - Consultas
 
     var tramo: SegmentoDeIntento? {
-        if case .success(let tramo) = segmento { return tramo }
+        if case .success(let evaluado) = evaluacion { return evaluado.segmento }
         return nil
     }
 
@@ -89,14 +92,15 @@ struct ModeloDeAnalisisVisual {
 
     /// Qué punto sigue la curva, para el rótulo del gráfico.
     var nombreDeLaCurva: String {
-        tipo == .pressBanca ? "Altura de la barra" : "Altura de la cadera"
+        tipo == .sentadilla ? "Altura de la cadera" : "Altura de la barra"
     }
 
     /// Texto con el veredicto y el tramo analizado, o la razón por la que no se pudo analizar.
     var resumen: String {
-        switch segmento {
-        case .success(let tramo):
-            var lineas = [validacion?.resumen ?? ""]
+        switch evaluacion {
+        case .success(let evaluado):
+            let tramo = evaluado.segmento
+            var lineas = [evaluado.validacion.resumen]
             lineas.append("")
             lineas.append("Tramo analizado: \(Self.segundos(tramo.inicio)) a \(Self.segundos(tramo.fin)).")
             if tramo.repeticionesDetectadas > 1 {
@@ -105,19 +109,29 @@ struct ModeloDeAnalisisVisual {
             if !tramo.ascensoCompleto {
                 lineas.append("Ojo: no se llegó a la posición inicial al terminar.")
             }
+            if let velocidadDeBajada {
+                lineas.append("Velocidad máxima de bajada: \(String(format: "%.1f", velocidadDeBajada)) escalas por segundo (dato informativo, no anula).")
+            }
             return lineas.joined(separator: "\n")
-        case .failure(.datosInsuficientes):
+        case .failure(.segmentacion(.datosInsuficientes)):
             return ErrorDeAnalisis.datosInsuficientes.errorDescription ?? ""
-        case .failure(.recorridoInsuficiente):
+        case .failure(.segmentacion(.recorridoInsuficiente)):
             return ErrorDeAnalisis.movimientoNoDetectado(tipo).errorDescription ?? ""
-        case .failure(.ascensoIncompleto):
+        case .failure(.segmentacion(.ascensoIncompleto)):
             return ErrorDeAnalisis.ascensoIncompleto.errorDescription ?? ""
+        case .failure(.senalInterrumpida):
+            return ErrorDeAnalisis.senalInterrumpida(tipo).errorDescription ?? ""
         }
     }
 
     // MARK: - Marcas
 
-    private static func calcularMarcas(tipo: TipoLevantamiento, tramo: SegmentoDeIntento, reglas: ResultadoValidacion, enElTramo: [Fotograma]) -> [MarcaDeAnalisis] {
+    private static func calcularMarcas(tipo: TipoLevantamiento, evaluacion: EvaluacionDeIntento, enElTramo: [Fotograma]) -> [MarcaDeAnalisis] {
+        let tramo = evaluacion.segmento
+        let reglas = evaluacion.validacion
+        if let suelta = evaluacion.suelta {
+            return [MarcaDeAnalisis(tipo: .violacion, tiempo: suelta.tiempo, titulo: "Barra soltada")]
+        }
         var marcas = [MarcaDeAnalisis(
             tipo: .extremo,
             tiempo: tramo.tiempoDelExtremo,

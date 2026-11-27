@@ -397,7 +397,7 @@ struct DescripcionDeViolacionTests {
         #expect(ViolacionRegla.gluteosDespegados(diferenciaAltura: 0.18).descripcion.contains("18%"))
         #expect(ViolacionRegla.sinPausaEnPecho(tiempoReal: 0.4).descripcion.contains("0.4 s"))
         #expect(ViolacionRegla.bloqueoIncompleto(anguloDetectado: 153).descripcion.contains("153°"))
-        #expect(ViolacionRegla.perdidaDeControl(velocidadPico: 4.2).descripcion.contains("4.2"))
+        #expect(ViolacionRegla.barraSoltada(alturaSobreLaCadera: 0.8).descripcion.contains("Soltaste la barra"))
         #expect(!ViolacionRegla.reboteEnFondo.descripcion.isEmpty)
         #expect(!ViolacionRegla.datosInsuficientes.descripcion.isEmpty)
     }

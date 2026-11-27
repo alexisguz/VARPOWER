@@ -54,14 +54,25 @@ enum ViolacionRegla: Equatable {
     /// tocando el pecho. Es menor que la duración mínima exigida.
     case sinPausaEnPecho(tiempoReal: Double)
     case bloqueoIncompleto(anguloDetectado: Double)
-    /// `velocidadPico`: mayor velocidad de la barra en el tramo final, en escalas
-    /// corporales por segundo. Se considera pérdida de control si supera 3.0.
-    case perdidaDeControl(velocidadPico: Double)
+    /// El atleta soltó la barra de las manos antes de devolverla a la plataforma.
+    /// `alturaSobreLaCadera`: cuánto llegaron a estar las muñecas POR ENCIMA de la cadera, en escalas corporales.
+    /// Con la barra agarrada eso es imposible (ver `detectarSueltaDeBarra`).
+    case barraSoltada(alturaSobreLaCadera: Double)
+}
+
+/// Situaciones que la app no puede juzgar sola: no anulan el intento, pero piden que una persona lo revise.
+enum AdvertenciaRegla: Equatable {
+    /// Peso muerto: al final del tramo las muñecas no volvieron a la altura que tenían con la barra en la plataforma.
+    /// `diferencia`: cuánto quedaron por encima, en escalas corporales. Puede ser que la barra se haya soltado
+    /// antes de llegar al piso, o que Vision haya medido mal las muñecas.
+    case barraNoVolvioALaPlataforma(diferencia: Double)
 }
 
 struct ResultadoValidacion {
     let esValido: Bool
     let violaciones: [ViolacionRegla]
+    /// No cambian `esValido`: marcan lo que conviene mirar en el video.
+    var advertencias: [AdvertenciaRegla] = []
     /// Evidencia visual (fotogramas clave) para HU-005/HU-006.
     /// Todavía sin completar: queda pendiente definir qué frame mostrar por cada violación.
     let fotogramasDestacados: [Fotograma]

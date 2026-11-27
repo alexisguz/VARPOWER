@@ -89,21 +89,17 @@ struct AnalizarVideoService {
         }
 
         let fotogramas = TraductorDePose.fotogramas(de: extraccion)
-        let segmento: SegmentoDeIntento
-        switch segmentar(tipo, secuencia: fotogramas, rango: rango) {
-        case .success(let encontrado): segmento = encontrado
-        case .failure(.datosInsuficientes): throw ErrorDeAnalisis.datosInsuficientes
-        case .failure(.recorridoInsuficiente): throw ErrorDeAnalisis.movimientoNoDetectado(tipo)
-        case .failure(.ascensoIncompleto): throw ErrorDeAnalisis.ascensoIncompleto
+        let evaluacion: EvaluacionDeIntento
+        switch evaluarIntento(tipo, secuencia: fotogramas, rango: rango) {
+        case .success(let encontrada): evaluacion = encontrada
+        case .failure(.segmentacion(.datosInsuficientes)): throw ErrorDeAnalisis.datosInsuficientes
+        case .failure(.segmentacion(.recorridoInsuficiente)): throw ErrorDeAnalisis.movimientoNoDetectado(tipo)
+        case .failure(.segmentacion(.ascensoIncompleto)): throw ErrorDeAnalisis.ascensoIncompleto
+        case .failure(.senalInterrumpida): throw ErrorDeAnalisis.senalInterrumpida(tipo)
         }
+        let segmento = evaluacion.segmento
+        let resultado = evaluacion.validacion
 
-        // Si durante el levantamiento hay un hueco largo sin medir el punto que se sigue, cualquier regla que mida
-        // sobre esos cuadros estaría hablando de datos inventados: es mejor no dar veredicto.
-        guard segmento.huecoMaximoDeLaSenal <= ParametrosDeSegmentacion.porDefecto.huecoMaximoAceptable else {
-            throw ErrorDeAnalisis.senalInterrumpida(tipo)
-        }
-
-        let resultado = validar(tipo, secuencia: recortar(fotogramas, a: segmento))
         // Si el motor no pudo medir alguna regla, el resultado no es confiable: no se guarda como
         // si el levantamiento fuera válido o inválido.
         guard !resultado.violaciones.contains(.datosInsuficientes) else {
