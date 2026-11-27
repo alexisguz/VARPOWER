@@ -16,8 +16,8 @@ extension ViolacionRegla {
             return "Sin pausa en el pecho: la barra estuvo quieta solo \(String(format: "%.1f", tiempo)) s."
         case .bloqueoIncompleto(let angulo):
             return "Bloqueo incompleto: la rodilla llegó a \(String(format: "%.0f", angulo))° (se exige 170° o más)."
-        case .perdidaDeControl(let velocidad):
-            return "Pérdida de control: la barra se movió a \(String(format: "%.1f", velocidad)) escalas por segundo al devolverla (límite 3.0)."
+        case .barraSoltada:
+            return "Soltaste la barra: las manos quedaron por encima de la cadera antes de que la barra volviera a la plataforma."
         }
     }
 
@@ -26,11 +26,24 @@ extension ViolacionRegla {
     }
 }
 
+extension AdvertenciaRegla {
+    var descripcion: String {
+        switch self {
+        case .barraNoVolvioALaPlataforma(let diferencia):
+            return "Revisar el final: las muñecas no volvieron a la altura que tenían con la barra en la plataforma (quedaron un \(Int((diferencia * 100).rounded()))% de la distancia hombro-cadera más arriba). Mirá en el video si la barra se soltó antes de apoyarla."
+        }
+    }
+}
+
 extension ResultadoValidacion {
     /// Texto listo para un mensaje: veredicto y, si corresponde, una línea por violación.
     var resumen: String {
-        guard !esValido else { return "✅ Levantamiento válido." }
-        return (["❌ Levantamiento inválido:"] + violaciones.map { "• \($0.descripcion)" }).joined(separator: "\n")
+        let avisos = advertencias.map { "• \($0.descripcion)" }
+        guard !esValido else {
+            guard !avisos.isEmpty else { return "✅ Levantamiento válido." }
+            return (["⚠️ Para revisar:"] + avisos).joined(separator: "\n")
+        }
+        return (["❌ Levantamiento inválido:"] + violaciones.map { "• \($0.descripcion)" } + avisos).joined(separator: "\n")
     }
 }
 

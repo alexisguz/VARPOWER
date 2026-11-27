@@ -195,6 +195,13 @@ VARPOWER/                              # Raíz del repo
    - **Reglas de banca rediseñadas** con lo que mostraron los datos reales: la **pausa** ya no mide la distancia a un "pecho" aproximado por el punto medio de los hombros (daba 0.5 escalas aun con la barra apoyada: la regla no podía cumplirse nunca) sino cuánto tiempo seguido la barra permanece a menos del 5% de su recorrido sobre su propio punto más bajo (el pecho es un tope mecánico). Los **glúteos** solo cuentan si la cadera SUBE (no si se desliza), medida sobre la curva suavizada y contra la mediana de los primeros cuadros (antes: distancia contra un solo cuadro, en cualquier dirección, y daba 0.12 aun con la cadera quieta).
    - Datos reales de prueba: `DatosRealesCompletos.swift` (peso muerto de frente y banca con el brazo tapado, 12 articulaciones a 15 fps, solo coordenadas).
 
+11. **Control de la barra en peso muerto, según el reglamento** — el motivo de nulo de la IPF es "no permitir que la barra vuelva a la plataforma sin mantener el control con ambas manos, es decir: soltando la barra de las palmas de la mano". La regla anterior medía la VELOCIDAD de bajada (umbral 3.0, nunca calibrado) y anulaba levantamientos válidos con bajada rápida: se reemplazó. Como Vision no detecta la barra, se observa lo que hacen las muñecas:
+   - **Nulo** (`.barraSoltada`): después de haber agarrado la barra en el piso (muñecas a menos de 1.0 escala sobre los tobillos y 0.5 bajo la cadera durante ≥ 0.5 s), las muñecas pasan más de 0.30 escalas POR ENCIMA de la cadera durante ≥ 0.3 s sin haber vuelto antes al piso. Con la barra agarrada eso es imposible. Calibrado con dos videos reales: máximo -0.08 en el válido y +0.81 en el nulo.
+   - **Revisar** (`AdvertenciaRegla.barraNoVolvioALaPlataforma`): al final las muñecas quedan más de 0.35 escalas por encima de su altura inicial. No anula; se muestra "⚠️ Para revisar".
+   - **Informativo:** la velocidad máxima de bajada se muestra en la pantalla visual y no afecta el veredicto (en el video real válido es 4.4; en el nulo, 0.5).
+   - La suelta se busca ANTES de exigir un levantamiento completo (`evaluarIntento`, que ahora usan tanto el análisis como la pantalla visual; así la pantalla también rechaza la señal interrumpida). Si después de una suelta el atleta vuelve a agarrar la barra y completa un levantamiento limpio, cuenta ese (acomodarse con las manos arriba no anula).
+   - Deuda técnica: la entidad `ViolacionCaidaIncontrolada` conserva el atributo `velocidadPico`, que ahora guarda la altura de las muñecas sobre la cadera (renombrarlo exige migrar el modelo). Las violaciones guardadas con la regla anterior conservan un número que era una velocidad: re-analizar esos videos. Las advertencias no se guardan en Core Data: se recalculan en la pantalla visual.
+
 ### ⏳ **PENDIENTE:**
 
 7. **Recorte manual dentro de la app** — pantalla con línea de tiempo y dos manijas que guarda un rango de segundos y se lo pasa a `analizar(rango:)`.
@@ -212,6 +219,7 @@ VARPOWER/                              # Raíz del repo
 - **El CI (GitHub Actions) tampoco puede ejecutar Vision**, por la misma razón (corre en simulador).
 - **Press de banca de costado con el disco entre la cámara y el brazo: no se puede analizar.** Vision pierde los codos y las muñecas durante la bajada, el contacto y la subida (confianza 0), y un dato aislado en el fondo era casi seguro un error. La app lo rechaza con un mensaje. Falta probar con un ángulo donde el disco no tape el brazo (ver "Cámara recomendada").
 - **Peso muerto filmado de frente**: el recorte funciona, pero el ángulo de la rodilla (regla del bloqueo) NO se puede medir de frente (cadera-rodilla-tobillo quedan alineados: ~180° siempre, así que la regla nunca falla). Para peso muerto hay que filmar de costado.
+- **Barra soltada (peso muerto)**: solo se detecta si las manos terminan por encima de la cadera. Soltar la barra y dejar los brazos colgando, o soltarla a pocos centímetros del piso, no se distingue con la pose del cuerpo: haría falta detectar la barra (trabajo futuro). Calibrada con un solo video nulo y uno válido, ambos de frente.
 - La **pausa en el pecho** está calibrada solo con curvas sintéticas (falta un video real de banca con las muñecas visibles todo el movimiento).
 
 ### 🎥 **Cámara recomendada**
@@ -322,7 +330,7 @@ enum ViolacionRegla: Equatable {
     case gluteosDespegados(diferenciaAltura: Double)     // fracción de la escala corporal
     case sinPausaEnPecho(tiempoReal: Double)             // segundos
     case bloqueoIncompleto(anguloDetectado: Double)      // grados
-    case perdidaDeControl(velocidadPico: Double)         // escalas corporales / segundo
+    case barraSoltada(alturaSobreLaCadera: Double)       // escalas corporales
 }
 
 struct ResultadoValidacion {
@@ -361,9 +369,9 @@ struct ResultadoValidacion {
    - Violación: `.bloqueoIncompleto(anguloDetectado: Double)`
    - **Corrección documentada:** El lockout no es el último frame del video
 
-2. **Control al devolver:** No se puede dejar caer la barra de forma incontrolada
-   - Implementación: detecta picos de velocidad en la ventana final (1 segundo antes del fin)
-   - Violación: `.perdidaDeControl(velocidadPico:)` (en escalas corporales/s; umbral 3.0)
+2. **Control de la barra:** no se puede soltar la barra de las palmas antes de que vuelva a la plataforma (la velocidad de bajada no es motivo de nulo)
+   - Implementación: `detectarSueltaDeBarra` (nulo) y `verificarRegresoALaPlataforma` (revisar); ver el punto 11
+   - Violación: `.barraSoltada(alturaSobreLaCadera:)` (en escalas corporales; umbral 0.30)
 
 ### **Sistema de coordenadas de Vision:**
 
@@ -400,7 +408,7 @@ ViolacionRegla (enum dominio)  ←→  ViolacionMapper  ←→  6 subclases de V
 .gluteosDespegados(0.18)       ←→  ViolacionGluteosLevantados { diferenciaAltura: 0.18 }
 .sinPausaEnPecho(0.4)          ←→  ViolacionFaltaPausa { tiempoReal: 0.4 }
 .bloqueoIncompleto(165.0)      ←→  ViolacionRodillaNoExtendida { anguloReal: 165.0 }
-.perdidaDeControl(4.2)         ←→  ViolacionCaidaIncontrolada { velocidadPico: 4.2 }
+.barraSoltada(0.8)             ←→  ViolacionCaidaIncontrolada { velocidadPico: 0.8 }  // ver deuda técnica, punto 11
 ```
 
 ### **Uso:**
@@ -452,7 +460,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 192 tests pasan (25 de XCTest: reglas IPF y plantilla; 167 de Swift Testing: Core Data, `VideoService`, integración con Vision, segmentación y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
+✅ 206 tests pasan (24 de XCTest: reglas IPF y plantilla; 182 de Swift Testing: Core Data, `VideoService`, integración con Vision, segmentación y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -548,7 +556,7 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 192
+- **Tests escritos:** 206
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation, AVFoundation, PhotosUI, Vision
 
 ---

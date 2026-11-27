@@ -234,7 +234,7 @@ struct CoreDataModelTests {
             .gluteosDespegados(diferenciaAltura: 0.18),
             .sinPausaEnPecho(tiempoReal: 0.4),
             .bloqueoIncompleto(anguloDetectado: 153.0),
-            .perdidaDeControl(velocidadPico: 4.2)
+            .barraSoltada(alturaSobreLaCadera: 0.8)
         ]
         try service.guardarAnalisis(
             resultado: ResultadoValidacion(esValido: false, violaciones: violaciones, fotogramasDestacados: []),

@@ -69,11 +69,11 @@ enum ViolacionMapper {
             v.intento = intento
             return v
             
-        case .perdidaDeControl(let velocidadPico):
+        case .barraSoltada(let altura):
             let entity = NSEntityDescription.entity(forEntityName: "ViolacionCaidaIncontrolada", in: context)!
             let v = ViolacionCaidaIncontrolada(entity: entity, insertInto: context)
             v.id = UUID()
-            v.velocidadPico = velocidadPico
+            v.alturaSobreLaCadera = altura
             v.intento = intento
             return v
         }
@@ -103,7 +103,7 @@ enum ViolacionMapper {
             return .bloqueoIncompleto(anguloDetectado: v.anguloReal)
             
         case let v as ViolacionCaidaIncontrolada:
-            return .perdidaDeControl(velocidadPico: v.velocidadPico)
+            return .barraSoltada(alturaSobreLaCadera: v.alturaSobreLaCadera)
             
         default:
             // Caso imposible si el modelo de Core Data está bien configurado.
