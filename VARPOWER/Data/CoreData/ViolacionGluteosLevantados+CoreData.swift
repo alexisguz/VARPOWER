@@ -6,8 +6,8 @@ import CoreData
 @objc(ViolacionGluteosLevantados)
 public class ViolacionGluteosLevantados: Violacion {
 
-    /// Mayor desplazamiento de la cadera respecto a su posición inicial (apoyada),
-    /// como fracción de la escala corporal. Se considera violación si supera 0.10.
+    /// Cuánto subió la cadera respecto de su posición en el bloqueo inicial, como fracción del diámetro del disco.
+    /// (Los intentos analizados antes de seguir la cadera lo guardaban como fracción de la distancia hombro-cadera.)
     @NSManaged public var diferenciaAltura: Double
 
 }

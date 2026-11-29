@@ -4,10 +4,17 @@ import CoreGraphics
 // MARK: - HU-004: Validación de peso muerto
 
 func validarPesoMuerto(_ secuencia: [Fotograma]) -> ResultadoValidacion {
-    let violaciones = [verificarBloqueoRodilla(secuencia)].compactMap { $0 }
-    let advertencias = [verificarRegresoALaPlataforma(secuencia)].compactMap { $0 }
+    // La suelta de la barra se busca antes, al segmentar (`evaluarIntento`): si llega hasta acá, no se soltó.
+    // Sin muñecas no hay forma de saberlo.
+    let seVieronLasMuñecas = secuencia.contains { puntoBarra($0) != nil }
 
-    return ResultadoValidacion(esValido: violaciones.isEmpty, violaciones: violaciones, advertencias: advertencias, fotogramasDestacados: [])
+    return ResultadoValidacion(
+        reglas: [
+            EvaluacionDeRegla(.bloqueoDeRodillas, verificacion: verificarBloqueoRodilla(secuencia)),
+            EvaluacionDeRegla(.controlDeLaBarra, seVieronLasMuñecas ? .cumple : .noEvaluable)
+        ],
+        advertencias: [verificarRegresoALaPlataforma(secuencia)].compactMap { $0 }
+    )
 }
 
 /// El "lockout" (posición final de pie) no es necesariamente el último frame

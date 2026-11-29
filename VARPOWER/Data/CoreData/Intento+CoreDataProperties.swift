@@ -20,6 +20,9 @@ extension Intento {
     /// Resultado final del análisis: true si el intento es válido según las reglas IPF.
     @NSManaged public var esValido: Bool
     
+    /// Reglas que no se pudieron medir (rawValue de `ReglaIPF`, separados por comas). nil si se midieron todas.
+    @NSManaged public var reglasNoEvaluables: String?
+    
     /// Segundo del video donde comienza el intento (para futuras optimizaciones de segmentación).
     @NSManaged public var inicioSegundos: Double
     
@@ -77,6 +80,12 @@ extension Intento {
     @objc(removeViolaciones:)
     @NSManaged public func removeFromViolaciones(_ values: NSSet)
 
+}
+
+extension Intento {
+    var noEvaluables: [ReglaIPF] {
+        (reglasNoEvaluables ?? "").split(separator: ",").compactMap { ReglaIPF(rawValue: String($0)) }
+    }
 }
 
 extension Intento: Identifiable {

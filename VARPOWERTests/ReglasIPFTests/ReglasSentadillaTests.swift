@@ -110,8 +110,8 @@ final class ReglasSentadillaTests: XCTestCase {
         let resultado = validarSentadilla([])
 
         XCTAssertFalse(resultado.esValido)
-        guard case .datosInsuficientes = resultado.violaciones.first else {
-            return XCTFail("Se esperaba .datosInsuficientes")
-        }
+        XCTAssertEqual(resultado.veredicto, .incompleto)
+        XCTAssertEqual(resultado.reglasNoEvaluables, [.profundidad, .rebote])
+        XCTAssertTrue(resultado.violaciones.isEmpty)
     }
 }

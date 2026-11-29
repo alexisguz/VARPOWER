@@ -377,7 +377,7 @@ struct RecorteAutomaticoEnElAnalisisTests {
     func resumenConTramo() throws {
         let segmento = SegmentoDeIntento(inicio: 3.0, fin: 6.2, tiempoDelExtremo: 4.5, recorrido: 1, ascensoCompleto: true, repeticionesDetectadas: 3)
         let resultado = ResultadoDelAnalisis(
-            validacion: ResultadoValidacion(esValido: true, violaciones: [], fotogramasDestacados: []),
+            validacion: .conFaltas([]),
             segmento: segmento,
             duracionDelVideo: 10
         )
@@ -404,8 +404,8 @@ struct DescripcionDeViolacionTests {
 
     @Test("El resumen distingue levantamientos válidos e inválidos")
     func resumen() {
-        let valido = ResultadoValidacion(esValido: true, violaciones: [], fotogramasDestacados: [])
-        let invalido = ResultadoValidacion(esValido: false, violaciones: [.reboteEnFondo, .bloqueoIncompleto(anguloDetectado: 150)], fotogramasDestacados: [])
+        let valido = ResultadoValidacion.conFaltas([])
+        let invalido = ResultadoValidacion.conFaltas([.reboteEnFondo, .bloqueoIncompleto(anguloDetectado: 150)])
 
         #expect(valido.resumen.contains("válido"))
         #expect(invalido.resumen.contains("inválido"))

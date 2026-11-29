@@ -2,12 +2,12 @@ import AVFoundation
 import SwiftUI
 
 /// Vista de UIKit cuya capa es la del reproductor (SwiftUI no ofrece un reproductor sin controles propios).
-private final class VistaDeVideo: UIView {
+final class VistaDeVideo: UIView {
     override class var layerClass: AnyClass { AVPlayerLayer.self }
     var capa: AVPlayerLayer { layer as! AVPlayerLayer }
 }
 
-private struct CapaDeVideo: UIViewRepresentable {
+struct CapaDeVideo: UIViewRepresentable {
     let player: AVPlayer
 
     func makeUIView(context: Context) -> VistaDeVideo {

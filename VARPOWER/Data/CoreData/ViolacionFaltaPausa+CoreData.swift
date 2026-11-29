@@ -7,7 +7,7 @@ import CoreData
 public class ViolacionFaltaPausa: Violacion {
 
     /// Mayor tiempo continuo (en segundos) que la barra estuvo quieta tocando el pecho.
-    /// Es menor que la pausa mínima exigida (0.75 s hoy; el reglamento IPF pide una pausa visible).
+    /// Es menor que la pausa mínima exigida por la app (`ParametrosDeBanca.pausaMinima`, 1 s).
     @NSManaged public var tiempoReal: Double
 
 }

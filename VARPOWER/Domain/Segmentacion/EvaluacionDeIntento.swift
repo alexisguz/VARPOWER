@@ -81,10 +81,8 @@ private func evaluacionNula(por suelta: SueltaDeBarra, en secuencia: [Fotograma]
         ascensoCompleto: true,
         repeticionesDetectadas: 1
     )
-    let validacion = ResultadoValidacion(
-        esValido: false,
-        violaciones: [.barraSoltada(alturaSobreLaCadera: suelta.alturaSobreLaCadera)],
-        fotogramasDestacados: []
-    )
+    let validacion = ResultadoValidacion(reglas: [
+        EvaluacionDeRegla(.controlDeLaBarra, .noCumple(.barraSoltada(alturaSobreLaCadera: suelta.alturaSobreLaCadera)))
+    ])
     return EvaluacionDeIntento(segmento: tramo, validacion: validacion, suelta: suelta)
 }

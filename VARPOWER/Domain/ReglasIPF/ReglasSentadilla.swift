@@ -4,12 +4,10 @@ import CoreGraphics
 // MARK: - HU-004: Validación de sentadilla
 
 func validarSentadilla(_ secuencia: [Fotograma]) -> ResultadoValidacion {
-    let violaciones = [
-        verificarProfundidad(secuencia),
-        verificarRebote(secuencia)
-    ].compactMap { $0 }
-
-    return ResultadoValidacion(esValido: violaciones.isEmpty, violaciones: violaciones, fotogramasDestacados: [])
+    ResultadoValidacion(reglas: [
+        EvaluacionDeRegla(.profundidad, verificacion: verificarProfundidad(secuencia)),
+        EvaluacionDeRegla(.rebote, verificacion: verificarRebote(secuencia))
+    ])
 }
 
 /// La cadera debe quedar, en algún momento del intento, por debajo del borde

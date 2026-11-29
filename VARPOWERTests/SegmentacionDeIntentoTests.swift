@@ -375,28 +375,6 @@ struct SegmentacionDeIntentoTests {
         }
     }
 
-    @Test("Press de banca: se sigue la barra")
-    func pressBanca() throws {
-        // Barra en 3.0 (brazos extendidos), baja al pecho (2.0) en 1.2 s, pausa 0.5 s y sube en 1.0 s.
-        let barra = Curva.muestras([
-            Fase(duracion: 1.5, desde: 3.0, hasta: 3.0),
-            Fase(duracion: 1.2, desde: 3.0, hasta: 2.0),
-            Fase(duracion: 0.5, desde: 2.0, hasta: 2.0),
-            Fase(duracion: 1.0, desde: 2.0, hasta: 3.0),
-            Fase(duracion: 1.5, desde: 3.0, hasta: 3.0)
-        ])
-        let secuencia = fotogramas(barra) { altura in
-            [.caderaIzquierda: CGPoint(x: 0.3, y: 0.2), .caderaDerecha: CGPoint(x: 0.3, y: 0.2),
-             .hombroIzquierdo: CGPoint(x: 0.3, y: 0.5), .hombroDerecho: CGPoint(x: 0.3, y: 0.5),   // escala 0.3
-             .muñecaIzquierda: CGPoint(x: 0.3, y: altura * 0.3), .muñecaDerecha: CGPoint(x: 0.3, y: altura * 0.3)]
-        }
-
-        let s = try segmentar(.pressBanca, secuencia: secuencia).get()
-
-        #expect(s.inicio > 1.3 && s.inicio < 1.9, "inicio = \(s.inicio)")
-        #expect(s.fin > 4.0 && s.fin < 4.6, "fin = \(s.fin)")   // la barra vuelve arriba en 4.2 s
-    }
-
     @Test("Sin hombros no se puede medir la escala corporal")
     func sinEscala() {
         let soloCadera = Curva.muestras([Fase(duracion: 3, desde: 2, hasta: 1)]).map {

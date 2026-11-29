@@ -319,8 +319,7 @@ struct ModeloDeAnalisisVisualTests {
 
     @Test("Cambiar el levantamiento recalcula todo")
     func cambiarDeLevantamiento() {
-        // Las mismas posiciones, analizadas como press de banca: la curva pasa a seguir la barra (muñecas),
-        // que en estos datos no existen, así que no se puede segmentar.
+        // La banca no se puede analizar con la pose (necesita las marcas): no hay curva ni tramo.
         let comoBanca = ModeloDeAnalisisVisual(extraccion: DatosReales.extraccion(DatosReales.sentadillaValida), tipo: .pressBanca)
 
         #expect(comoBanca.nombreDeLaCurva == "Altura de la barra")

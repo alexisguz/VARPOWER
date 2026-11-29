@@ -6,7 +6,7 @@ import Foundation
 /// | Levantamiento | Punto | Forma del movimiento |
 /// |---|---|---|
 /// | Sentadilla | cadera | baja al fondo y sube |
-/// | Press de banca | barra (muñecas) | baja al pecho y sube |
+/// | Press de banca | disco seguido (no usa la pose: ver `evaluarBanca`) | baja al pecho y sube |
 /// | Peso muerto | barra (muñecas) | sube al lockout y vuelve a bajar al piso |
 ///
 /// En el peso muerto se sigue la barra y no la cadera: la barra vuelve al piso al mismo nivel con el que empezó,
@@ -33,11 +33,7 @@ func curvaDeAltura(_ tipo: TipoLevantamiento, secuencia: [Fotograma]) -> (serie:
                 .map { MuestraDeAltura(timestamp: fotograma.timestamp, altura: Double($0.y) / escala) }
         }
     case .pressBanca:
-        extremo = .minimo
-        serie = secuencia.compactMap { fotograma in
-            puntoBarra(fotograma)
-                .map { MuestraDeAltura(timestamp: fotograma.timestamp, altura: Double($0.y) / escala) }
-        }
+        return nil
     }
     return (serie, extremo)
 }

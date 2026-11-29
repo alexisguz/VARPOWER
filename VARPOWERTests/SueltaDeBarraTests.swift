@@ -180,9 +180,10 @@ struct SueltaDeBarraTests {
 
     @Test("La pantalla visual tampoco da veredicto si se pierde la señal")
     func pantallaVisualConHueco() {
-        let extraccion = DatosRealesCompletos.extraccion(DatosRealesCompletos.bancaConElBrazoTapado)
+        // La sentadilla real, quitando un segundo de mediciones justo en la bajada.
+        let filas = DatosReales.sentadillaValida.filter { $0[0] < 1.0 || $0[0] > 2.0 }
 
-        let modelo = ModeloDeAnalisisVisual(extraccion: extraccion, tipo: .pressBanca)
+        let modelo = ModeloDeAnalisisVisual(extraccion: DatosReales.extraccion(filas), tipo: .sentadilla)
 
         #expect(modelo.validacion == nil)
         #expect(modelo.resumen.contains("medio segundo"))

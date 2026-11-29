@@ -9,6 +9,8 @@ enum ErrorDeAnalisis: LocalizedError, Equatable {
     case ascensoIncompleto
     /// Vision perdió de vista al atleta (o la barra) durante el levantamiento.
     case senalInterrumpida(TipoLevantamiento)
+    /// La banca necesita que el atleta marque los discos y la cadera.
+    case faltanMarcas
 
     var errorDescription: String? {
         switch self {
@@ -22,6 +24,10 @@ enum ErrorDeAnalisis: LocalizedError, Equatable {
             return "No se detectó un levantamiento de \(tipo.nombre.lowercased()) en el video. Revisá que hayas elegido el levantamiento correcto y que el movimiento se vea completo."
         case .ascensoIncompleto:
             return "El video termina antes de que completes el levantamiento. Elegí un video que incluya hasta que terminás de subir."
+        case .faltanMarcas:
+            return "Para analizar un press de banca hay que marcar los discos y la cadera en el video."
+        case .senalInterrumpida(.pressBanca):
+            return "Durante el levantamiento se perdió el disco cercano por más de medio segundo. Volvé a marcarlo, o grabá de modo que nada lo tape."
         case .senalInterrumpida(let tipo):
             let que = tipo == .sentadilla ? "la cadera" : "la barra y las muñecas"
             return "Durante el levantamiento la cámara pierde de vista \(que) por más de medio segundo, y así no se puede medir con confianza. Probá con otro ángulo, de modo que ningún disco, rack u otra persona tape al atleta."
@@ -44,16 +50,28 @@ struct AnalizarVideoService {
     /// Dónde se guardan las posiciones detectadas, para la pantalla de análisis visual.
     let almacenDePoses: AlmacenDePoses
 
+    /// Sigue en el video lo que el atleta marca en la banca.
+    let seguidor: any SeguidorDeBanca
+    /// Dónde se guarda ese seguimiento, para la pantalla de análisis visual.
+    let almacenDeBanca: AlmacenDeBanca
+
     /// Mínimo de cuadros con persona para que el análisis tenga sentido.
     static let cuadrosMinimosConPersona = 5
     /// Mínima fracción de cuadros analizados donde tiene que aparecer el atleta.
     static let proporcionMinimaConPersona = 0.5
 
-    init(context: NSManagedObjectContext, videoService: VideoService? = nil, extractor: (any ExtractorDePoses)? = nil) {
+    init(
+        context: NSManagedObjectContext,
+        videoService: VideoService? = nil,
+        extractor: (any ExtractorDePoses)? = nil,
+        seguidor: (any SeguidorDeBanca)? = nil
+    ) {
         self.context = context
         self.videoService = videoService ?? VideoService(context: context)
         self.extractor = extractor ?? ExtractorVision()
         self.almacenDePoses = AlmacenDePoses(directorio: self.videoService.directorio)
+        self.seguidor = seguidor ?? SeguidorVision()
+        self.almacenDeBanca = AlmacenDeBanca(directorio: self.videoService.directorio)
     }
 
     /// Analiza un video ya importado y guarda el resultado como `Intento`.
@@ -72,10 +90,8 @@ struct AnalizarVideoService {
         fpsMaximo: Double = 30,
         rango: ClosedRange<TimeInterval>? = nil
     ) async throws -> ResultadoDelAnalisis {
-        let archivo = videoService.urlDelArchivo(de: video)
-        guard FileManager.default.fileExists(atPath: archivo.path) else {
-            throw ErrorDeAnalisis.archivoNoEncontrado
-        }
+        guard tipo != .pressBanca else { throw ErrorDeAnalisis.faltanMarcas }
+        let archivo = try archivoExistente(de: video)
 
         // El extractor analiza solo el rango pedido, así que "¿apareció el atleta?" se mide dentro de lo
         // que el atleta eligió y no sobre partes del video que ya descartó (acomodar la cámara, etc.).
@@ -83,6 +99,8 @@ struct AnalizarVideoService {
         // Se guardan siempre, incluso si el análisis se rechaza más abajo: sirven justamente para ver POR QUÉ
         // no se pudo analizar. Si no se pueden guardar, el análisis sigue igual.
         try? almacenDePoses.guardar(extraccion, rango: rango, para: video.id)
+        // El visor muestra el último análisis: si antes se había analizado como banca, eso ya no corresponde.
+        almacenDeBanca.eliminar(para: video.id)
         guard extraccion.cuadrosConPersona >= Self.cuadrosMinimosConPersona,
               extraccion.proporcionConPersona >= Self.proporcionMinimaConPersona else {
             throw ErrorDeAnalisis.personaNoDetectada
@@ -92,19 +110,58 @@ struct AnalizarVideoService {
         let evaluacion: EvaluacionDeIntento
         switch evaluarIntento(tipo, secuencia: fotogramas, rango: rango) {
         case .success(let encontrada): evaluacion = encontrada
-        case .failure(.segmentacion(.datosInsuficientes)): throw ErrorDeAnalisis.datosInsuficientes
-        case .failure(.segmentacion(.recorridoInsuficiente)): throw ErrorDeAnalisis.movimientoNoDetectado(tipo)
-        case .failure(.segmentacion(.ascensoIncompleto)): throw ErrorDeAnalisis.ascensoIncompleto
-        case .failure(.senalInterrumpida): throw ErrorDeAnalisis.senalInterrumpida(tipo)
+        case .failure(let error): throw Self.errorDeAnalisis(error, tipo: tipo)
         }
-        let segmento = evaluacion.segmento
-        let resultado = evaluacion.validacion
+        return try guardar(evaluacion.validacion, segmento: evaluacion.segmento, video: video, tipo: tipo)
+    }
 
-        // Si el motor no pudo medir alguna regla, el resultado no es confiable: no se guarda como
-        // si el levantamiento fuera válido o inválido.
-        guard !resultado.violaciones.contains(.datosInsuficientes) else {
-            throw ErrorDeAnalisis.datosInsuficientes
+    /// Analiza un press de banca siguiendo lo que el atleta marcó en un cuadro del video.
+    ///
+    /// Se analiza desde el cuadro marcado hasta el final: ahí la barra tiene que estar todavía arriba.
+    @discardableResult
+    func analizarBanca(_ video: Video, marcas: MarcasDeBanca, fpsMaximo: Double = 30) async throws -> ResultadoDelAnalisis {
+        let archivo = try archivoExistente(de: video)
+        let seguimiento = try await seguidor.seguir(en: archivo, marcas: marcas, fpsMaximo: fpsMaximo)
+        // Se guarda aunque el análisis se rechace: sirve para ver por qué.
+        try? almacenDeBanca.guardar(BancaGuardada(marcas: marcas, seguimiento: seguimiento), para: video.id)
+        almacenDePoses.eliminar(para: video.id)
+
+        let evaluacion: EvaluacionDeBanca
+        switch evaluarBanca(seguimiento) {
+        case .success(let encontrada): evaluacion = encontrada
+        case .failure(let error): throw Self.errorDeAnalisis(error, tipo: .pressBanca)
         }
+        return try guardar(evaluacion.validacion, segmento: evaluacion.segmento, video: video, tipo: .pressBanca)
+    }
+
+    // MARK: - Comunes
+
+    static func errorDeAnalisis(_ error: ErrorDeEvaluacion, tipo: TipoLevantamiento) -> ErrorDeAnalisis {
+        switch error {
+        case .segmentacion(.datosInsuficientes): return .datosInsuficientes
+        case .segmentacion(.recorridoInsuficiente): return .movimientoNoDetectado(tipo)
+        case .segmentacion(.ascensoIncompleto): return .ascensoIncompleto
+        case .senalInterrumpida: return .senalInterrumpida(tipo)
+        }
+    }
+
+    private func archivoExistente(de video: Video) throws -> URL {
+        let archivo = videoService.urlDelArchivo(de: video)
+        guard FileManager.default.fileExists(atPath: archivo.path) else {
+            throw ErrorDeAnalisis.archivoNoEncontrado
+        }
+        return archivo
+    }
+
+    private func guardar(
+        _ resultado: ResultadoValidacion,
+        segmento: SegmentoDeIntento,
+        video: Video,
+        tipo: TipoLevantamiento
+    ) throws -> ResultadoDelAnalisis {
+        // Si no se pudo medir NINGUNA regla no hay nada que guardar. Si se midió alguna, se guarda: las otras quedan
+        // como "no evaluables" y el intento no se declara válido.
+        guard !resultado.nadaSePudoMedir else { throw ErrorDeAnalisis.datosInsuficientes }
 
         do {
             if let previo = video.intento { context.delete(previo) }

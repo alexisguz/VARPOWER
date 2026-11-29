@@ -12,7 +12,12 @@ func validar(_ tipo: TipoLevantamiento, secuencia: [Fotograma]) -> ResultadoVali
     case .sentadilla:
         return validarSentadilla(secuencia)
     case .pressBanca:
-        return validarPressBanca(secuencia)
+        // La pose no alcanza para la banca (ver `ReglasBanca`): con solo fotogramas no se puede juzgar nada.
+        return ResultadoValidacion(reglas: [
+            EvaluacionDeRegla(.pausaEnPecho, .noEvaluable),
+            EvaluacionDeRegla(.descensoEnLaSubida, .noEvaluable),
+            EvaluacionDeRegla(.gluteosEnBanco, .noEvaluable)
+        ])
     case .pesoMuerto:
         return validarPesoMuerto(secuencia)
     }
