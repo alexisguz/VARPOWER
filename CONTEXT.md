@@ -52,7 +52,7 @@ Crear una aplicación iOS que permita a atletas de powerlifting grabar sus levan
 │                     CAPA DE PERSISTENCIA                     │
 │                        (Core Data)                           │
 │  - Atleta, Video, Intento, Violacion, MetricaAnalisis       │
-│  - ViolacionMapper (enum con valores asociados → 6 clases)  │
+│  - ViolacionMapper (enum con valores asociados → 7 clases)  │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -78,7 +78,7 @@ VARPOWER/                              # Raíz del repo
 │   │       ├── TiposComunes.swift     # NombreArticulacion, Fotograma, ViolacionRegla, etc.
 │   │       ├── Geometria.swift        # Cálculos geométricos y temporales
 │   │       ├── ReglasSentadilla.swift # Profundidad, rebote
-│   │       ├── ReglasBanca.swift      # Glúteos, pausa
+│   │       ├── ReglasBanca.swift      # Banca por seguimiento: pausa, descenso, glúteos
 │   │       ├── ReglasPesoMuerto.swift # Lockout, control
 │   │       └── MotorDeReglas.swift    # Dispatcher principal
 │   │
@@ -88,7 +88,7 @@ VARPOWER/                              # Raíz del repo
 │   │   ├── CoreData/                        # Clases manuales de las entidades
 │   │   │   ├── Atleta / Video / Intento / MetricaAnalisis (+CoreDataClass, +CoreDataProperties)
 │   │   │   ├── Violacion (+CoreDataClass, +CoreDataProperties)   # abstracta
-│   │   │   └── Violacion<Tipo>+CoreData.swift                    # 6 subclases
+│   │   │   └── Violacion<Tipo>+CoreData.swift                    # 7 subclases
 │   │   └── Services/
 │   │       ├── VideoService.swift        # Importar video: validar, guardar en disco, crear Video
 │   │       ├── AuthService.swift         # Registro y login
@@ -103,6 +103,8 @@ VARPOWER/                              # Raíz del repo
 │   │   ├── TraductorDePose.swift         # Vision (JointName) -> Fotograma del motor
 │   │   ├── ExtractorDePoses.swift        # Lee el video cuadro a cuadro + detector de pose (Vision)
 │   │   ├── AlmacenDePoses.swift          # Guarda/recupera las posiciones de cada video (<id>.poses.json)
+│   │   ├── SeguidorDeBanca.swift         # Sigue lo que el atleta marca (VNTrackObjectRequest)
+│   │   ├── AlmacenDeBanca.swift          # Guarda marcas y trayectorias (<id>.banca.json)
 │   │   └── AnalizarVideoService.swift    # Caso de uso: video -> Vision -> motor -> Core Data
 │   │
 │   └── Presentation/
@@ -115,11 +117,12 @@ VARPOWER/                              # Raíz del repo
 │       │   ├── VideoConEsqueleto.swift        # Video con el esqueleto dibujado encima
 │       │   ├── GraficoDeAnalisis.swift        # Curva, tramo, marcas, cursor (arrastrable)
 │       │   └── AnalisisVisualView.swift       # La pantalla completa
+│       ├── Banca/                    # Marcado (MarcarBancaView, PasoDeMarcado) y visor (ModeloDeBancaVisual, VideoConMarcas)
 │       ├── Components/               # AppTextField, PrimaryButton, DescripcionDeViolacion
 │       └── Theme/                    # AppTheme
 │
 ├── VARPOWERTests/
-│   ├── ReglasIPFTests/               # Sentadilla, Banca, PesoMuerto
+│   ├── ReglasIPFTests/               # Sentadilla, PesoMuerto (banca: BancaSeguimientoTests y BancaIntegracionTests)
 │   ├── CoreDataModelTests.swift
 │   ├── VideoServiceTests.swift
 │   ├── IntegracionVisionTests.swift  # Muestreo, traducción, extractor (detector falso)
@@ -148,7 +151,7 @@ VARPOWER/                              # Raíz del repo
    - `TiposComunes.swift`: tipos fundamentales (Fotograma, ViolacionRegla, ResultadoValidacion)
    - `Geometria.swift`: cálculos geométricos (ángulos, distancias) y temporales (velocidad, extremos)
    - `ReglasSentadilla.swift`: profundidad y rebote
-   - `ReglasBanca.swift`: glúteos en banco y pausa en pecho
+   - `ReglasBanca.swift`: pausa, descenso al empujar y glúteos, sobre trayectorias seguidas (punto 12)
    - `ReglasPesoMuerto.swift`: bloqueo de rodilla y control al devolver
    - `MotorDeReglas.swift`: dispatcher
    - Tests de ejemplo para sentadilla
@@ -202,6 +205,17 @@ VARPOWER/                              # Raíz del repo
    - La suelta se busca ANTES de exigir un levantamiento completo (`evaluarIntento`, que ahora usan tanto el análisis como la pantalla visual; así la pantalla también rechaza la señal interrumpida). Si después de una suelta el atleta vuelve a agarrar la barra y completa un levantamiento limpio, cuenta ese (acomodarse con las manos arriba no anula).
    - Deuda técnica: la entidad `ViolacionCaidaIncontrolada` conserva el atributo `velocidadPico`, que ahora guarda la altura de las muñecas sobre la cadera (renombrarlo exige migrar el modelo). Las violaciones guardadas con la regla anterior conservan un número que era una velocidad: re-analizar esos videos. Las advertencias no se guardan en Core Data: se recalculan en la pantalla visual.
 
+12. **Press de banca por seguimiento de objetos** (reemplaza a las reglas de banca basadas en la pose descritas en puntos anteriores).
+   - **Por qué:** en cuatro videos reales casi de costado, Vision no detectó los hombros ni la cadera del atleta acostado (tampoco girando o recortando la imagen), y en el video con ayudante las poses que informó eran de la ayudante. En un video de 3/4 tampoco detectó hombros ni cadera. Los discos tapan las muñecas.
+   - **Cómo:** el atleta elige un cuadro anterior a la bajada y marca tres cosas: disco cercano (imprescindible; su altura es la unidad de medida), disco del otro lado y cadera (opcionales). `SeguidorVision` las sigue con `VNTrackObjectRequest`. `evaluarBanca` recibe solo las trayectorias.
+   - **Pausa:** la barra quieta en el pecho ≥ 1.0 s (se mueve menos del 3% de su recorrido, a menos del 8% sobre el fondo). No se cuenta el frenado. Solo usa el disco cercano. En el reglamento IPF 2026 (4.2, 8) se pide mantenerla quieta hasta la orden "Press" y no se encontró que fije una duración: 1 s es el criterio de la app.
+   - **Descenso al empujar:** nulo si CUALQUIER disco baja más del 5% de su recorrido entre que deja el pecho y recupera el 95%. Es decisión del autor y es más estricta que el texto IPF 4.2.1 (5), que habla de toda la barra.
+   - **Glúteos:** nulo si la cadera sube más del 7% del diámetro del disco respecto del bloqueo inicial, desde ahí hasta antes de guardar la barra.
+   - **Resultado por regla:** cada regla de los tres levantamientos informa cumple / no cumple / no evaluable. Con alguna sin evaluar y sin faltas el intento es **incompleto** (no se declara válido). `datosInsuficientes` rechaza el análisis solo cuando no se pudo medir ninguna.
+   - **Modelo de datos versión 2** (`VARPOWER 2.xcdatamodel`): entidad `ViolacionDescensoEnSubida` y atributo `Intento.reglasNoEvaluables`. Migración automática, con test.
+   - **Calibración:** cuatro videos propios (pausa clara 1.1 s; tocar y subir 0.1 s; glúteo levantado, cadera +16%; descenso a propósito, 28% y 37%). Misma cámara y sesión, un ejemplo de cada falta. Marcando en el primer cuadro y con la barra arriba, con errores simulados de ±10 px, los veredictos finales coincidieron. La pausa es lo más sensible al marcado (una misma pausa midió entre 1.10 y 1.50 s) y los umbrales de pausa y glúteos se ajustaron con estos mismos datos: **falta validar con videos nuevos**.
+   - Datos reales de prueba: `DatosRealesBanca.swift` (solo coordenadas).
+
 ### ⏳ **PENDIENTE:**
 
 7. **Recorte manual dentro de la app** — pantalla con línea de tiempo y dos manijas que guarda un rango de segundos y se lo pasa a `analizar(rango:)`.
@@ -217,15 +231,15 @@ VARPOWER/                              # Raíz del repo
 
 - **Vision no funciona en el simulador de iOS**: `VNDetectHumanBodyPoseRequest` falla con "Unable to setup request" (probado con imagen estática, CPU forzada y otras revisiones). El análisis real solo se puede probar en un iPhone físico. La app muestra un mensaje claro en ese caso, y los tests usan un detector falso.
 - **El CI (GitHub Actions) tampoco puede ejecutar Vision**, por la misma razón (corre en simulador).
-- **Press de banca de costado con el disco entre la cámara y el brazo: no se puede analizar.** Vision pierde los codos y las muñecas durante la bajada, el contacto y la subida (confianza 0), y un dato aislado en el fondo era casi seguro un error. La app lo rechaza con un mensaje. Falta probar con un ángulo donde el disco no tape el brazo (ver "Cámara recomendada").
+- **Press de banca:** si el seguidor se queda pegado a otra cosa puede no avisar: hay que mirar los recuadros en el visor. Un descenso en el último 5% del recorrido no se detecta. No se evalúan las órdenes del árbitro, los codos por debajo del hombro, los pies ni el bloqueo de codos. Probado en Mac y simulador (el seguimiento sí funciona ahí); falta el iPhone.
 - **Peso muerto filmado de frente**: el recorte funciona, pero el ángulo de la rodilla (regla del bloqueo) NO se puede medir de frente (cadera-rodilla-tobillo quedan alineados: ~180° siempre, así que la regla nunca falla). Para peso muerto hay que filmar de costado.
 - **Barra soltada (peso muerto)**: solo se detecta si las manos terminan por encima de la cadera. Soltar la barra y dejar los brazos colgando, o soltarla a pocos centímetros del piso, no se distingue con la pose del cuerpo: haría falta detectar la barra (trabajo futuro). Calibrada con un solo video nulo y uno válido, ambos de frente.
-- La **pausa en el pecho** está calibrada solo con curvas sintéticas (falta un video real de banca con las muñecas visibles todo el movimiento).
+- Las reglas de banca están calibradas con cuatro videos de un solo atleta (punto 12).
 
 ### 🎥 **Cámara recomendada**
 
 - **Sentadilla y peso muerto**: de costado, a la altura de la cadera, a 2.5-3 m, con el atleta ocupando al menos la mitad del alto del cuadro y el cuerpo completo a la vista.
-- **Press de banca**: de costado o en ángulo de 3/4, a la altura del banco, pero SIN que el disco más cercano tape el brazo (si se ve el brazo atravesado por el disco, correr la cámara hacia los pies o la cabecera). Celular en horizontal. Nadie más en el cuadro (quien cuida la barra puede confundirse con el atleta).
+- **Press de banca**: casi de costado, girada apenas hacia los pies para que se vean los dos discos; cámara quieta (trípode) y sin zoom; ningún parante tapando los discos. Puede haber un ayudante: la banca no usa la pose. Marcar con la barra arriba y antes de bajarla.
 - Celular quieto (apoyado o en trípode), buena luz, ropa que contraste con el fondo.
 - Los umbrales de las reglas y de la segmentación (rebote 5%, banda de reposo 5%, recorrido mínimo 0.15, margen 0.2 s) se calibraron con DOS videos reales de sentadilla (uno válido y uno con rebote). Falta calibrar con más casos y con profundidad insuficiente real. Con ruido de ±3% sobre un tramo plano, la medición del rebote queda al límite (4.9% contra 5%).
 - Swift 6.2 con aislamiento MainActor por defecto: guardar closures `async` como propiedades produjo un segfault con AVFoundation; se usan protocolos (`MedidorDeVideo`, `ExtractorDePoses`, `DetectorDePose`).
@@ -245,10 +259,11 @@ Atleta (1) ───< (N) Video (1) ──── (1) Intento
                                                   ├── ViolacionGluteosLevantados
                                                   ├── ViolacionFaltaPausa
                                                   ├── ViolacionRodillaNoExtendida
-                                                  └── ViolacionCaidaIncontrolada
+                                                  ├── ViolacionCaidaIncontrolada
+                                                  └── ViolacionDescensoEnSubida   (modelo v2)
 ```
 
-### **Decisión de diseño: Opción B (6 subclases de Violacion)**
+### **Decisión de diseño: Opción B (7 subclases de Violacion)**
 
 **Motivación:** Permitir queries SQL nativas sobre valores específicos de violaciones (ej: "ángulo promedio en profundidad insuficiente").
 
@@ -327,16 +342,20 @@ enum ViolacionRegla: Equatable {
     case datosInsuficientes
     case profundidadInsuficiente(deficit: Double)        // fracción de la escala corporal
     case reboteEnFondo
-    case gluteosDespegados(diferenciaAltura: Double)     // fracción de la escala corporal
+    case gluteosDespegados(diferenciaAltura: Double)     // fracción del diámetro del disco
     case sinPausaEnPecho(tiempoReal: Double)             // segundos
     case bloqueoIncompleto(anguloDetectado: Double)      // grados
     case barraSoltada(alturaSobreLaCadera: Double)       // escalas corporales
+    case descensoEnLaSubida(caida: Double, ladoLejano: Bool)  // fracción del recorrido
 }
 
+enum EstadoDeRegla { case cumple, noCumple(ViolacionRegla), noEvaluable }
+
 struct ResultadoValidacion {
-    let esValido: Bool
-    let violaciones: [ViolacionRegla]
-    let fotogramasDestacados: [Fotograma]
+    let reglas: [EvaluacionDeRegla]          // una por regla
+    var advertencias: [AdvertenciaRegla]
+    var fotogramasDestacados: [Fotograma]
+    // calculados: violaciones, veredicto (.valido / .nulo / .incompleto), esValido
 }
 ```
 
@@ -354,14 +373,10 @@ struct ResultadoValidacion {
    - Historia: la primera versión comparaba cuadro contra cuadro (3%) sobre datos crudos. Con dos videos reales falló en AMBOS sentidos: marcaba como rebote el balanceo de un atleta ya de pie (falso positivo) y NO detectaba un rebote real, porque era una bajada gradual que nunca llegaba al 3% entre dos cuadros (falso negativo). Hay un test (`SentadillasRealesTests`) que lo documenta.
    - Datos reales de prueba: `VARPOWERTests/DatosReales.swift` guarda solo las COORDENADAS de las articulaciones de esos dos videos (sin imágenes ni video), tal como las entrega el extractor.
 
-#### **Press de Banca:**
-1. **Glúteos en el banco:** Los glúteos deben permanecer en contacto con el banco
-   - Implementación: compara posición de cadera contra la inicial (tolerancia: 5% de escala corporal)
-   - Violación: `.gluteosDespegados(diferenciaAltura:)` (mayor desplazamiento / escala corporal; umbral 0.10)
-
-2. **Pausa en el pecho:** La barra debe estar en contacto y quieta ≥1 segundo
-   - Implementación: detecta contacto (barra cerca del pecho) Y baja velocidad simultáneamente, acumula tiempo
-   - Violación: `.sinPausaEnPecho(tiempoReal:)` (mayor pausa continua alcanzada, en segundos)
+#### **Press de Banca:** (sobre el seguimiento de discos y cadera; ver el punto 12)
+1. **Pausa en el pecho:** barra quieta ≥ 1.0 s → `.sinPausaEnPecho(tiempoReal:)`
+2. **Sin descenso al empujar:** ningún disco baja > 5% de su recorrido → `.descensoEnLaSubida(caida:ladoLejano:)`
+3. **Glúteos en el banco:** la cadera no sube > 7% del diámetro del disco → `.gluteosDespegados(diferenciaAltura:)`
 
 #### **Peso Muerto:**
 1. **Bloqueo completo:** Rodillas y cadera totalmente extendidas
@@ -385,11 +400,11 @@ Por eso `estaPorDebajoDe(_:)` compara con `<` (no `>`).
 ### **Aproximaciones conocidas:**
 
 **Puntos derivados (sin detección de objetos):**
-- `puntoBarra()`: promedio de muñecas (sentadilla/peso muerto) o manos (banca)
+- `puntoBarra()`: promedio de muñecas (peso muerto; la banca sigue el disco)
 - `puntoPecho()`: estimado como 70% de la distancia hombro-cadera desde el hombro
 - `escalaCorporal()`: distancia hombro-cadera (como unidad relativa de medida)
 
-**Implicación:** Estas aproximaciones son suficientes para un TFG, pero en producción se debería usar detección de objetos para la barra.
+**Implicación:** en banca la barra se sigue como objeto (el atleta marca el disco). En peso muerto sigue aproximada por las muñecas.
 
 ---
 
@@ -398,10 +413,10 @@ Por eso `estaPorDebajoDe(_:)` compara con `<` (no `>`).
 ### **Problema:**
 Core Data no soporta enums con valores asociados nativamente.
 
-### **Solución (Opción B - 6 subclases):**
+### **Solución (Opción B - 7 subclases):**
 
 ```swift
-ViolacionRegla (enum dominio)  ←→  ViolacionMapper  ←→  6 subclases de Violacion (Core Data)
+ViolacionRegla (enum dominio)  ←→  ViolacionMapper  ←→  7 subclases de Violacion (Core Data)
 
 .profundidadInsuficiente(0.25) ←→  ViolacionProfundidadInsuficiente { deficitProfundidad: 0.25 }
 .reboteEnFondo                 ←→  ViolacionReboteEnFondo { }
@@ -409,6 +424,7 @@ ViolacionRegla (enum dominio)  ←→  ViolacionMapper  ←→  6 subclases de V
 .sinPausaEnPecho(0.4)          ←→  ViolacionFaltaPausa { tiempoReal: 0.4 }
 .bloqueoIncompleto(165.0)      ←→  ViolacionRodillaNoExtendida { anguloReal: 165.0 }
 .barraSoltada(0.8)             ←→  ViolacionCaidaIncontrolada { velocidadPico: 0.8 }  // ver deuda técnica, punto 11
+.descensoEnLaSubida(0.28,false) ←→ ViolacionDescensoEnSubida { caida: 0.28, ladoLejano: false }
 ```
 
 ### **Uso:**
@@ -460,7 +476,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 206 tests pasan (24 de XCTest: reglas IPF y plantilla; 182 de Swift Testing: Core Data, `VideoService`, integración con Vision, segmentación y `AnalizarVideoService`). Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
+✅ 219 tests (15 de XCTest y 204 de Swift Testing): reglas IPF, segmentación, banca por seguimiento (sintética y real), Core Data y migración, servicios de análisis y marcado. Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -497,7 +513,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 **P: ¿Cómo manejas videos de mala calidad?**
 > R: El motor retorna `.datosInsuficientes` si no detecta las articulaciones necesarias. La UI debería mostrar un mensaje: "No se pudo analizar el video. Intenta con mejor iluminación y un ángulo lateral claro."
 
-**P: ¿Por qué 6 entidades para Violacion en vez de JSON?**
+**P: ¿Por qué 7 entidades para Violacion en vez de JSON?**
 > R: Para permitir análisis estadísticos directos en Core Data (ej: "¿cuál es el ángulo promedio que alcanzan mis atletas en sentadilla?"). Si solo necesitara persistir el resultado, usaría JSON (Opción A).
 
 **P: ¿Qué pasa si la IPF cambia las reglas?**
@@ -512,7 +528,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Motor de reglas:**
 - Sin TODOs de métricas pendientes: todas las violaciones informan su valor medido (completado en `feature/metricas-violaciones`).
-- Umbrales a calibrar con video real: glúteos 0.10, contacto con pecho 0.15, velocidad de pausa 0.05, control 3.0 (todos como fracción de la escala corporal).
+- Umbrales a validar con videos nuevos: los de `ParametrosDeBanca` (punto 12) y los de sentadilla y peso muerto.
 
 ### **Core Data:**
 1. Expandir `ResultadoValidacion` para incluir métricas numéricas (profundidad alcanzada, velocidad pico, etc.)
@@ -556,20 +572,20 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 206
+- **Tests escritos:** 219
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation, AVFoundation, PhotosUI, Vision
 
 ---
 
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
-1. Probar la pantalla de análisis visual con los videos nuevos (banca con el brazo libre, peso muerto de costado, sentadilla alta) y calibrar con eso las reglas
+1. Probar la banca en el iPhone y validarla con videos nuevos (incluida una pausa corta de 0.5 s); probar peso muerto de costado y sentadilla alta
 2. Recorte manual dentro de la app (rango de segundos)
 3. `ResultadoView` para el atleta
 4. Captura en vivo con la cámara
 
 ---
 
-**Última actualización:** 24 de noviembre de 2026 (build y tests OK)  
+**Última actualización:** 29 de noviembre de 2026 (banca por seguimiento; build y tests OK)  
 **Autor del documento:** Claude (Anthropic) + Alexis Guzmán  
 **Versión:** 1.0

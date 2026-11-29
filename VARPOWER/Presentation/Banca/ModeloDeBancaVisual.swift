@@ -1,0 +1,98 @@
+import CoreGraphics
+import Foundation
+
+/// Todo lo que necesita el visor para un press de banca, calculado a partir del seguimiento guardado.
+/// Es un tipo puro (sin SwiftUI ni AVFoundation) para poder probarlo con datos reales.
+struct ModeloDeBancaVisual: DatosDelGrafico {
+    let seguimiento: SeguimientoDeBanca
+    let curva: [MuestraDeAltura]
+    let evaluacion: Result<EvaluacionDeBanca, ErrorDeEvaluacion>
+    let marcas: [MarcaDeAnalisis]
+    let duracion: TimeInterval
+
+    init(seguimiento: SeguimientoDeBanca, duracionDelVideo: TimeInterval? = nil) {
+        self.seguimiento = seguimiento
+        self.curva = curvaDeLaBarra(seguimiento)
+        self.duracion = max(duracionDelVideo ?? 0, curva.last?.timestamp ?? 0)
+        let evaluacion = evaluarBanca(seguimiento)
+        self.evaluacion = evaluacion
+        if case .success(let evaluado) = evaluacion {
+            self.marcas = Self.calcularMarcas(evaluado)
+        } else {
+            self.marcas = []
+        }
+    }
+
+    var tramo: SegmentoDeIntento? {
+        if case .success(let evaluado) = evaluacion { return evaluado.segmento }
+        return nil
+    }
+
+    var nombreDeLaCurva: String { "Altura del disco" }
+
+    /// Un recuadro para dibujar sobre el video.
+    struct Recuadro: Equatable {
+        let objeto: PasoDeMarcado
+        let caja: CGRect
+    }
+
+    /// Dónde estaba cada objeto seguido en un instante. Si en ese momento no había dato (antes de la marca, o porque
+    /// se perdió), no se dibuja.
+    func recuadros(en tiempo: TimeInterval, tolerancia: TimeInterval = 0.1) -> [Recuadro] {
+        let series: [(PasoDeMarcado, [PosicionSeguida])] = [
+            (.discoCercano, seguimiento.discoCercano),
+            (.discoLejano, seguimiento.discoLejano),
+            (.cadera, seguimiento.cadera)
+        ]
+        return series.compactMap { objeto, posiciones in
+            guard let cercana = posiciones.min(by: { abs($0.tiempo - tiempo) < abs($1.tiempo - tiempo) }),
+                  abs(cercana.tiempo - tiempo) <= tolerancia else { return nil }
+            return Recuadro(objeto: objeto, caja: cercana.caja)
+        }
+    }
+
+    var resumen: String {
+        switch evaluacion {
+        case .success(let evaluado):
+            var lineas = [evaluado.validacion.resumen, ""]
+            lineas.append(String(format: "Tramo analizado: %.1f s a %.1f s.", evaluado.segmento.inicio, evaluado.segmento.fin))
+            lineas.append(contentsOf: Self.mediciones(evaluado))
+            return lineas.joined(separator: "\n")
+        case .failure(let error):
+            return AnalizarVideoService.errorDeAnalisis(error, tipo: .pressBanca).errorDescription ?? ""
+        }
+    }
+
+    /// Los números detrás del veredicto, para poder discutirlo mirando el video.
+    private static func mediciones(_ evaluado: EvaluacionDeBanca) -> [String] {
+        func porcentaje(_ medicion: Double?) -> String {
+            medicion.map { "\(Int(($0 * 100).rounded()))%" } ?? "sin dato"
+        }
+        var lineas: [String] = []
+        if let pausa = evaluado.pausa { lineas.append(String(format: "Barra quieta en el pecho: %.2f s.", pausa.duracion)) }
+        lineas.append("Mayor bajada al empujar: disco cercano \(porcentaje(evaluado.descensoCercano?.caida)), lejano \(porcentaje(evaluado.descensoLejano?.caida)).")
+        lineas.append("Mayor subida de la cadera: \(porcentaje(evaluado.cadera?.subida)) del diámetro del disco.")
+        return lineas
+    }
+
+    private static func calcularMarcas(_ evaluado: EvaluacionDeBanca) -> [MarcaDeAnalisis] {
+        var marcas = [MarcaDeAnalisis(tipo: .extremo, tiempo: evaluado.segmento.tiempoDelExtremo, titulo: "Pecho")]
+        for violacion in evaluado.validacion.violaciones {
+            switch violacion {
+            case .sinPausaEnPecho:
+                marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: evaluado.pausa?.inicio ?? evaluado.segmento.tiempoDelExtremo, titulo: "Sin pausa"))
+            case .descensoEnLaSubida(_, let ladoLejano):
+                if let medicion = ladoLejano ? evaluado.descensoLejano : evaluado.descensoCercano {
+                    marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: medicion.tiempo, titulo: "Descenso"))
+                }
+            case .gluteosDespegados:
+                if let medicion = evaluado.cadera {
+                    marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: medicion.tiempo, titulo: "Glúteos"))
+                }
+            default:
+                break
+            }
+        }
+        return marcas
+    }
+}

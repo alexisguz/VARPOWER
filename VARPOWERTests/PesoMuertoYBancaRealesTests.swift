@@ -3,12 +3,11 @@ import Foundation
 import Testing
 @testable import VARPOWER
 
-/// Peso muerto y press de banca contra posiciones reales (ver `DatosRealesCompletos`).
-@Suite("Peso muerto y banca reales")
+/// Peso muerto contra posiciones reales (ver `DatosRealesCompletos`). La banca está en `BancaSeguimientoTests`.
+@Suite("Peso muerto real")
 struct PesoMuertoYBancaRealesTests {
 
     private let pesoMuerto = DatosRealesCompletos.fotogramas(DatosRealesCompletos.pesoMuertoDeFrente)
-    private let banca = DatosRealesCompletos.fotogramas(DatosRealesCompletos.bancaConElBrazoTapado)
 
     // MARK: - Peso muerto
 
@@ -40,33 +39,11 @@ struct PesoMuertoYBancaRealesTests {
         #expect(cadera[indice].timestamp > 13.5, "El punto más alto de la cadera cae al final del video: \(cadera[indice].timestamp) s")
     }
 
-    // MARK: - Press de banca
-
-    @Test("Banca real: se pierde de vista la barra durante el levantamiento y el hueco lo delata")
-    func bancaSenalInterrumpida() throws {
-        let tramo = try segmentar(.pressBanca, secuencia: banca).get()
-
-        // La barra no tiene mediciones durante más de un segundo, justo en la bajada y el contacto.
-        #expect(tramo.huecoMaximoDeLaSenal > ParametrosDeSegmentacion.porDefecto.huecoMaximoAceptable * 2,
-                "hueco = \(tramo.huecoMaximoDeLaSenal)")
-    }
-
-    @Test("Banca real: las caderas casi no se mueven, así que los glúteos NO se despegan")
-    func bancaGluteosApoyados() throws {
-        let tramo = try segmentar(.pressBanca, secuencia: banca).get()
-        let enElTramo = recortar(banca, a: tramo)
-
-        let subida = try #require(medirSubidaDeLaCadera(enElTramo))
-
-        // La versión anterior medía el desplazamiento contra un solo cuadro y en cualquier dirección: daba 0.12 (violación).
-        #expect(subida < 0.05, "subida = \(subida)")
-        #expect(verificarGluteosEnBanco(enElTramo) == nil)
-    }
 }
 
 /// El caso de uso completo con esos mismos datos reales.
 @MainActor
-@Suite("Análisis de peso muerto y banca reales", .serialized)
+@Suite("Análisis de peso muerto real", .serialized)
 struct AnalisisDePesoMuertoYBancaRealesTests {
 
     let context: NSManagedObjectContext
@@ -96,20 +73,6 @@ struct AnalisisDePesoMuertoYBancaRealesTests {
         let origen = carpeta.appending(path: "origen-\(UUID().uuidString).mov")
         try Data("video".utf8).write(to: origen)
         return try await videoService.importarVideo(desde: origen, de: atleta, moverArchivo: true)
-    }
-
-    @Test("Banca real: se rechaza con un mensaje que explica qué hacer, y no se guarda nada")
-    func bancaSeRechaza() async throws {
-        let video = try await videoImportado()
-        let extraccion = DatosRealesCompletos.extraccion(DatosRealesCompletos.bancaConElBrazoTapado, cuadrosAnalizados: DatosRealesCompletos.cuadrosAnalizadosBanca)
-        let analizador = AnalizarVideoService(context: context, videoService: videoService, extractor: ExtractorFalso(extraccion: extraccion))
-
-        await #expect(throws: ErrorDeAnalisis.senalInterrumpida(.pressBanca)) {
-            try await analizador.analizar(video, tipo: .pressBanca)
-        }
-        #expect(video.intento == nil)
-        let mensaje = ErrorDeAnalisis.senalInterrumpida(.pressBanca).errorDescription ?? ""
-        #expect(mensaje.contains("medio segundo") && mensaje.contains("barra"))
     }
 
     @Test("Peso muerto real: se analiza y se guarda el tramo del levantamiento")

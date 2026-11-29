@@ -1,8 +1,8 @@
 import CoreData
 import SwiftUI
 
-/// Pantalla de análisis visual: el video con el esqueleto que detectó Vision, la curva de la cadera (o la barra)
-/// y el veredicto del motor de reglas. Sirve para ver POR QUÉ la app decide lo que decide.
+/// Pantalla de análisis visual: el video con lo que detectó Vision (el esqueleto o, en la banca, los recuadros
+/// seguidos), la curva de la cadera o la barra, y el veredicto. Sirve para ver POR QUÉ la app decide lo que decide.
 struct AnalisisVisualView: View {
     let video: Video
 
@@ -12,6 +12,7 @@ struct AnalisisVisualView: View {
     @State private var reproductor: ReproductorDeAnalisis?
     @State private var extraccion: ExtraccionDePoses?
     @State private var modelo: ModeloDeAnalisisVisual?
+    @State private var modeloDeBanca: ModeloDeBancaVisual?
     @State private var tipo: TipoLevantamiento = .sentadilla
     @State private var cargado = false
 
@@ -20,8 +21,18 @@ struct AnalisisVisualView: View {
             AppTheme.background.ignoresSafeArea()
             VStack(spacing: 12) {
                 encabezado
-                if let reproductor, let modelo {
-                    contenido(reproductor: reproductor, modelo: modelo)
+                if let reproductor, let modeloDeBanca {
+                    contenido(reproductor: reproductor, grafico: modeloDeBanca, resumen: modeloDeBanca.resumen) {
+                        VideoConMarcas(reproductor: reproductor, modelo: modeloDeBanca)
+                    } selector: {
+                        EmptyView()
+                    }
+                } else if let reproductor, let modelo {
+                    contenido(reproductor: reproductor, grafico: modelo, resumen: modelo.resumen) {
+                        VideoConEsqueleto(reproductor: reproductor, modelo: modelo)
+                    } selector: {
+                        selectorDeLevantamiento
+                    }
                 } else if cargado {
                     sinAnalisis
                 } else {
@@ -51,31 +62,42 @@ struct AnalisisVisualView: View {
         }
     }
 
-    private func contenido(reproductor: ReproductorDeAnalisis, modelo: ModeloDeAnalisisVisual) -> some View {
+    private func contenido(
+        reproductor: ReproductorDeAnalisis,
+        grafico: any DatosDelGrafico,
+        resumen: String,
+        @ViewBuilder video: () -> some View,
+        @ViewBuilder selector: () -> some View
+    ) -> some View {
         VStack(spacing: 12) {
-            VideoConEsqueleto(reproductor: reproductor, modelo: modelo)
+            video()
                 .frame(maxWidth: .infinity)
                 .frame(maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
-            GraficoDeAnalisis(modelo: modelo, reproductor: reproductor)
+            GraficoDeAnalisis(modelo: grafico, reproductor: reproductor)
                 .frame(height: 150)
 
             controles(reproductor: reproductor)
 
-            Picker("Levantamiento", selection: $tipo) {
-                ForEach(TipoLevantamiento.todos, id: \.self) { Text($0.nombre).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            selector()
 
             ScrollView {
-                Text(modelo.resumen)
+                Text(resumen)
                     .font(.footnote)
                     .foregroundColor(AppTheme.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 110)
         }
+    }
+
+    /// La banca no está: se analiza marcando discos y cadera, no con la pose.
+    private var selectorDeLevantamiento: some View {
+        Picker("Levantamiento", selection: $tipo) {
+            ForEach([TipoLevantamiento.sentadilla, .pesoMuerto], id: \.self) { Text($0.nombre).tag($0) }
+        }
+        .pickerStyle(.segmented)
     }
 
     private func controles(reproductor: ReproductorDeAnalisis) -> some View {
@@ -125,7 +147,11 @@ struct AnalisisVisualView: View {
     private func cargar() {
         guard !cargado else { return }
         let servicio = VideoService(context: context)
-        if let guardado = AlmacenDePoses(directorio: servicio.directorio).cargar(para: video.id) {
+        // Al analizar de una forma se borra lo guardado de la otra, así que a lo sumo hay una de las dos.
+        if let banca = AlmacenDeBanca(directorio: servicio.directorio).cargar(para: video.id) {
+            modeloDeBanca = ModeloDeBancaVisual(seguimiento: banca.seguimiento, duracionDelVideo: video.duracionSegundos)
+            reproductor = ReproductorDeAnalisis(url: servicio.urlDelArchivo(de: video))
+        } else if let guardado = AlmacenDePoses(directorio: servicio.directorio).cargar(para: video.id) {
             extraccion = guardado
             if let anterior = video.intento.flatMap({ TipoLevantamiento(rawValue: $0.tipoLevantamiento) }) { tipo = anterior }
             modelo = ModeloDeAnalisisVisual(extraccion: guardado, tipo: tipo, duracionDelVideo: video.duracionSegundos)

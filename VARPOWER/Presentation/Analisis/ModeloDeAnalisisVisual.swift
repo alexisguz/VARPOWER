@@ -16,9 +16,27 @@ struct MarcaDeAnalisis: Equatable, Identifiable {
     var id: String { "\(tipo)-\(titulo)-\(tiempo)" }
 }
 
+/// Lo que necesita `GraficoDeAnalisis` para dibujar la curva, venga de la pose o del seguimiento de banca.
+protocol DatosDelGrafico {
+    var curva: [MuestraDeAltura] { get }
+    var tramo: SegmentoDeIntento? { get }
+    var marcas: [MarcaDeAnalisis] { get }
+    var duracion: TimeInterval { get }
+    var nombreDeLaCurva: String { get }
+}
+
+extension DatosDelGrafico {
+    /// Rango de alturas de la curva, para escalar el gráfico (con un pequeño margen).
+    var rangoDeAltura: ClosedRange<Double> {
+        guard let minimo = curva.map(\.altura).min(), let maximo = curva.map(\.altura).max(), maximo > minimo else { return 0...1 }
+        let margen = (maximo - minimo) * 0.08
+        return (minimo - margen)...(maximo + margen)
+    }
+}
+
 /// Todo lo que necesita la pantalla de análisis visual, calculado a partir de las posiciones guardadas.
 /// Es un tipo puro (sin SwiftUI ni AVFoundation) para poder probarlo con datos reales.
-struct ModeloDeAnalisisVisual {
+struct ModeloDeAnalisisVisual: DatosDelGrafico {
     let tipo: TipoLevantamiento
     let muestras: [MuestraDePose]
     let fotogramas: [Fotograma]
@@ -81,13 +99,6 @@ struct ModeloDeAnalisisVisual {
         guard let mejor = candidatas.min(by: { abs(muestras[$0].timestamp - tiempo) < abs(muestras[$1].timestamp - tiempo) }),
               abs(muestras[mejor].timestamp - tiempo) <= tolerancia else { return nil }
         return muestras[mejor]
-    }
-
-    /// Rango de alturas de la curva, para escalar el gráfico (con un pequeño margen).
-    var rangoDeAltura: ClosedRange<Double> {
-        guard let minimo = curva.map(\.altura).min(), let maximo = curva.map(\.altura).max(), maximo > minimo else { return 0...1 }
-        let margen = (maximo - minimo) * 0.08
-        return (minimo - margen)...(maximo + margen)
     }
 
     /// Qué punto sigue la curva, para el rótulo del gráfico.

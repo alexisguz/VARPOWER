@@ -3,7 +3,7 @@ import SwiftUI
 /// La curva de altura del punto que se sigue (cadera o barra), con el tramo analizado sombreado,
 /// las marcas (fondo, rebote...) y la posición actual del video. Arrastrar el dedo mueve el video.
 struct GraficoDeAnalisis: View {
-    let modelo: ModeloDeAnalisisVisual
+    let modelo: any DatosDelGrafico
     let reproductor: ReproductorDeAnalisis
 
     var body: some View {

@@ -29,6 +29,9 @@ struct AnalisisService {
         intento.tipoLevantamiento = tipo.rawValue
         intento.timestamp = Date()
         intento.esValido = resultado.esValido
+        // Distingue un intento "incompleto" (no válido, pero sin faltas) de uno nulo.
+        let sinEvaluar = resultado.reglasNoEvaluables.map(\.rawValue)
+        intento.reglasNoEvaluables = sinEvaluar.isEmpty ? nil : sinEvaluar.joined(separator: ",")
         intento.inicioSegundos = inicioSegundos
         intento.finSegundos = finSegundos ?? video.duracionSegundos
         intento.video = video

@@ -2,7 +2,7 @@ import CoreData
 import Foundation
 
 /// Mapper bidireccional entre ViolacionRegla (enum del dominio puro)
-/// y las entidades de Core Data (Violacion y sus 6 subclases).
+/// y las entidades de Core Data (Violacion y sus 7 subclases).
 ///
 /// Implementa el patrón de persistencia para enums con valores asociados
 /// usando herencia de entidades en Core Data (Table-Per-Hierarchy).
@@ -61,6 +61,15 @@ enum ViolacionMapper {
             v.intento = intento
             return v
             
+        case .descensoEnLaSubida(let caida, let ladoLejano):
+            let entity = NSEntityDescription.entity(forEntityName: "ViolacionDescensoEnSubida", in: context)!
+            let v = ViolacionDescensoEnSubida(entity: entity, insertInto: context)
+            v.id = UUID()
+            v.caida = caida
+            v.ladoLejano = ladoLejano
+            v.intento = intento
+            return v
+            
         case .bloqueoIncompleto(let angulo):
             let entity = NSEntityDescription.entity(forEntityName: "ViolacionRodillaNoExtendida", in: context)!
             let v = ViolacionRodillaNoExtendida(entity: entity, insertInto: context)
@@ -83,7 +92,7 @@ enum ViolacionMapper {
     
     /// Convierte una entidad de Core Data al caso correspondiente del enum ViolacionRegla.
     ///
-    /// - Parameter violacion: La entidad de Core Data (debe ser una de las 6 subclases concretas).
+    /// - Parameter violacion: La entidad de Core Data (debe ser una de las 7 subclases concretas).
     /// - Returns: El caso del enum del dominio, o nil si el tipo no es reconocido.
     static func toDomain(_ violacion: Violacion) -> ViolacionRegla? {
         switch violacion {
@@ -98,6 +107,9 @@ enum ViolacionMapper {
             
         case let v as ViolacionFaltaPausa:
             return .sinPausaEnPecho(tiempoReal: v.tiempoReal)
+            
+        case let v as ViolacionDescensoEnSubida:
+            return .descensoEnLaSubida(caida: v.caida, ladoLejano: v.ladoLejano)
             
         case let v as ViolacionRodillaNoExtendida:
             return .bloqueoIncompleto(anguloDetectado: v.anguloReal)

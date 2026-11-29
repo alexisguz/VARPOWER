@@ -11,9 +11,13 @@ extension ViolacionRegla {
         case .reboteEnFondo:
             return "Rebote en el fondo: la cadera volvió a bajar después del punto más bajo."
         case .gluteosDespegados(let diferencia):
-            return "Glúteos despegados del banco: la cadera se movió un \(Self.porcentaje(diferencia)) de la distancia hombro-cadera."
+            return "Glúteos despegados del banco: la cadera subió un \(Self.porcentaje(diferencia)) del diámetro del disco."
         case .sinPausaEnPecho(let tiempo):
-            return "Sin pausa en el pecho: la barra estuvo quieta solo \(String(format: "%.1f", tiempo)) s."
+            // Truncado (no redondeado): 0.97 s no puede mostrarse como "1.0 s" cuando el mínimo es 1 s.
+            return "Sin pausa suficiente en el pecho: la barra estuvo quieta \(String(format: "%.1f", (tiempo * 10 + 0.001).rounded(.down) / 10)) s."
+        case .descensoEnLaSubida(let caida, let ladoLejano):
+            let lado = ladoLejano ? "el disco más alejado de la cámara" : "el disco más cercano a la cámara"
+            return "La barra bajó mientras empujabas: \(lado) descendió un \(Self.porcentaje(caida)) de su recorrido."
         case .bloqueoIncompleto(let angulo):
             return "Bloqueo incompleto: la rodilla llegó a \(String(format: "%.0f", angulo))° (se exige 170° o más)."
         case .barraSoltada:
@@ -35,15 +39,37 @@ extension AdvertenciaRegla {
     }
 }
 
+extension ReglaIPF {
+    var nombre: String {
+        switch self {
+        case .profundidad: return "Profundidad"
+        case .rebote: return "Sin rebote en el fondo"
+        case .bloqueoDeRodillas: return "Bloqueo de rodillas"
+        case .controlDeLaBarra: return "Control de la barra"
+        case .pausaEnPecho: return "Pausa en el pecho"
+        case .descensoEnLaSubida: return "Sin descenso al empujar"
+        case .gluteosEnBanco: return "Glúteos en el banco"
+        }
+    }
+}
+
 extension ResultadoValidacion {
-    /// Texto listo para un mensaje: veredicto y, si corresponde, una línea por violación.
+    /// Texto listo para un mensaje: veredicto, una línea por falta y, si no es válido, el estado del resto de las reglas.
     var resumen: String {
         let avisos = advertencias.map { "• \($0.descripcion)" }
-        guard !esValido else {
+        let sinEvaluar = reglasNoEvaluables.map { "• \($0.nombre): no evaluable (no se pudo medir en este video)." }
+        let cumplidas = reglasCumplidas.map { "• \($0.nombre): cumple." }
+        switch veredicto {
+        case .valido:
             guard !avisos.isEmpty else { return "✅ Levantamiento válido." }
             return (["⚠️ Para revisar:"] + avisos).joined(separator: "\n")
+        case .nulo:
+            return (["❌ Levantamiento inválido:"] + violaciones.map { "• \($0.descripcion)" } + avisos + sinEvaluar + cumplidas)
+                .joined(separator: "\n")
+        case .incompleto:
+            return (["❔ Análisis incompleto: no se detectaron faltas, pero no se puede confirmar que sea válido."]
+                    + sinEvaluar + cumplidas + avisos).joined(separator: "\n")
         }
-        return (["❌ Levantamiento inválido:"] + violaciones.map { "• \($0.descripcion)" } + avisos).joined(separator: "\n")
     }
 }
 

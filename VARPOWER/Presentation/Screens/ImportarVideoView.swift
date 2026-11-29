@@ -36,6 +36,7 @@ struct ImportarVideoView: View {
     @State private var resultadoDelAnalisis: String?
     @State private var videoAnalizado: Video?
     @State private var videoParaVer: Video?
+    @State private var videoParaMarcar: Video?
 
     init(atleta: Atleta) {
         self.atleta = atleta
@@ -53,7 +54,7 @@ struct ImportarVideoView: View {
                     .font(.title.bold())
                     .foregroundColor(AppTheme.accent)
 
-                Text("Elegí de tu galería el video de un levantamiento. Tiene que mostrar a un solo atleta, de cuerpo entero y de costado.")
+                Text("Elegí de tu galería el video de un levantamiento, de cuerpo entero y de costado. En press de banca grabá con la cámara fija, girada apenas hacia los pies para que se vean los dos discos.")
                     .multilineTextAlignment(.center)
                     .foregroundColor(AppTheme.textSecondary)
                     .padding(.horizontal, 32)
@@ -86,6 +87,14 @@ struct ImportarVideoView: View {
         .fullScreenCover(item: $videoParaVer) { video in
             AnalisisVisualView(video: video)
                 .environment(\.managedObjectContext, context)
+        }
+        .fullScreenCover(item: $videoParaMarcar) { video in
+            MarcarBancaView(
+                url: VideoService(context: context).urlDelArchivo(de: video),
+                duracion: video.duracionSegundos
+            ) { marcas in
+                Task { await analizarBanca(video, marcas: marcas) }
+            }
         }
         .onChange(of: seleccion) { _, nuevo in
             guard let nuevo else { return }
@@ -137,7 +146,14 @@ struct ImportarVideoView: View {
                         }
                         Menu(video.estaAnalizado ? "Re-analizar" : "Analizar") {
                             ForEach(TipoLevantamiento.todos, id: \.self) { tipo in
-                                Button(tipo.nombre) { Task { await analizar(video, como: tipo) } }
+                                Button(tipo.nombre) {
+                                    // La banca necesita que el atleta marque los discos y la cadera.
+                                    if tipo == .pressBanca {
+                                        videoParaMarcar = video
+                                    } else {
+                                        Task { await analizar(video, como: tipo) }
+                                    }
+                                }
                             }
                         }
                         .foregroundColor(AppTheme.accent)
@@ -178,6 +194,7 @@ struct ImportarVideoView: View {
 
     private func tieneAnalisisGuardado(_ video: Video) -> Bool {
         AlmacenDePoses(directorio: VideoService.directorioPorDefecto).existe(para: video.id)
+            || AlmacenDeBanca(directorio: VideoService.directorioPorDefecto).existe(para: video.id)
     }
 
     private func analizar(_ video: Video, como tipo: TipoLevantamiento) async {
@@ -187,6 +204,18 @@ struct ImportarVideoView: View {
             let resultado = try await AnalizarVideoService(context: context).analizar(video, tipo: tipo)
             videoAnalizado = video
             resultadoDelAnalisis = "\(tipo.nombre)\n\n\(resultado.resumen)"
+        } catch {
+            mensajeDeError = error.localizedDescription
+        }
+    }
+
+    private func analizarBanca(_ video: Video, marcas: MarcasDeBanca) async {
+        analizandoID = video.id
+        defer { analizandoID = nil }
+        do {
+            let resultado = try await AnalizarVideoService(context: context).analizarBanca(video, marcas: marcas)
+            videoAnalizado = video
+            resultadoDelAnalisis = "\(TipoLevantamiento.pressBanca.nombre)\n\n\(resultado.resumen)"
         } catch {
             mensajeDeError = error.localizedDescription
         }

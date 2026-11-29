@@ -138,6 +138,7 @@ final class ReglasPesoMuertoTests: XCTestCase {
         let resultado = validarPesoMuerto([])
 
         XCTAssertFalse(resultado.esValido)
-        XCTAssertTrue(resultado.violaciones.contains(.datosInsuficientes))
+        XCTAssertEqual(resultado.veredicto, .incompleto)
+        XCTAssertEqual(resultado.reglasNoEvaluables, [.bloqueoDeRodillas, .controlDeLaBarra])
     }
 }

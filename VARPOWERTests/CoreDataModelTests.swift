@@ -104,11 +104,7 @@ struct CoreDataModelTests {
             .reboteEnFondo
         ]
         
-        let resultado = ResultadoValidacion(
-            esValido: false,
-            violaciones: violaciones,
-            fotogramasDestacados: []
-        )
+        let resultado = ResultadoValidacion.conFaltas(violaciones)
         
         // 3. Usar el servicio para persistir
         let service = AnalisisService(context: context)
@@ -164,11 +160,7 @@ struct CoreDataModelTests {
         
         let service = AnalisisService(context: context)
         try service.guardarAnalisis(
-            resultado: ResultadoValidacion(
-                esValido: false,
-                violaciones: [.profundidadInsuficiente(deficit: 0.20)],
-                fotogramasDestacados: []
-            ),
+            resultado: ResultadoValidacion.conFaltas([.profundidadInsuficiente(deficit: 0.20)]),
             video: video1,
             tipo: .sentadilla
         )
@@ -184,11 +176,7 @@ struct CoreDataModelTests {
         video2.atleta = atleta
         
         try service.guardarAnalisis(
-            resultado: ResultadoValidacion(
-                esValido: false,
-                violaciones: [.reboteEnFondo],
-                fotogramasDestacados: []
-            ),
+            resultado: ResultadoValidacion.conFaltas([.reboteEnFondo]),
             video: video2,
             tipo: .sentadilla
         )
@@ -234,10 +222,11 @@ struct CoreDataModelTests {
             .gluteosDespegados(diferenciaAltura: 0.18),
             .sinPausaEnPecho(tiempoReal: 0.4),
             .bloqueoIncompleto(anguloDetectado: 153.0),
-            .barraSoltada(alturaSobreLaCadera: 0.8)
+            .barraSoltada(alturaSobreLaCadera: 0.8),
+            .descensoEnLaSubida(caida: 0.28, ladoLejano: true)
         ]
         try service.guardarAnalisis(
-            resultado: ResultadoValidacion(esValido: false, violaciones: violaciones, fotogramasDestacados: []),
+            resultado: ResultadoValidacion.conFaltas(violaciones),
             video: video,
             tipo: .sentadilla
         )
@@ -257,7 +246,7 @@ struct CoreDataModelTests {
         let service = AnalisisService(context: context)
 
         try service.guardarAnalisis(
-            resultado: ResultadoValidacion(esValido: false, violaciones: [.profundidadInsuficiente(deficit: 0.10)], fotogramasDestacados: []),
+            resultado: ResultadoValidacion.conFaltas([.profundidadInsuficiente(deficit: 0.10)]),
             video: video1,
             tipo: .sentadilla
         )
@@ -270,7 +259,7 @@ struct CoreDataModelTests {
         video2.estaAnalizado = false
         video2.atleta = atleta
         try service.guardarAnalisis(
-            resultado: ResultadoValidacion(esValido: false, violaciones: [.profundidadInsuficiente(deficit: 0.30)], fotogramasDestacados: []),
+            resultado: ResultadoValidacion.conFaltas([.profundidadInsuficiente(deficit: 0.30)]),
             video: video2,
             tipo: .sentadilla
         )
