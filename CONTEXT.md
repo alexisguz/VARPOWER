@@ -105,6 +105,7 @@ VARPOWER/                              # Raíz del repo
 │   │   ├── AlmacenDePoses.swift          # Guarda/recupera las posiciones de cada video (<id>.poses.json)
 │   │   ├── SeguidorDeBanca.swift         # Sigue lo que el atleta marca (VNTrackObjectRequest)
 │   │   ├── AlmacenDeBanca.swift          # Guarda marcas y trayectorias (<id>.banca.json)
+│   │   ├── AlmacenDeRecorte.swift        # Recuerda el recorte de cada video (<id>.recorte.json)
 │   │   └── AnalizarVideoService.swift    # Caso de uso: video -> Vision -> motor -> Core Data
 │   │
 │   └── Presentation/
@@ -118,6 +119,7 @@ VARPOWER/                              # Raíz del repo
 │       │   ├── GraficoDeAnalisis.swift        # Curva, tramo, marcas, cursor (arrastrable)
 │       │   └── AnalisisVisualView.swift       # La pantalla completa
 │       ├── Banca/                    # Marcado (MarcarBancaView, PasoDeMarcado) y visor (ModeloDeBancaVisual, VideoConMarcas)
+│       ├── Recorte/                  # SeleccionDeRecorte (lógica pura), RecortarVideoView, PrepararAnalisisView
 │       ├── Components/               # AppTextField, PrimaryButton, DescripcionDeViolacion
 │       └── Theme/                    # AppTheme
 │
@@ -216,9 +218,15 @@ VARPOWER/                              # Raíz del repo
    - **Calibración:** cuatro videos propios (pausa clara 1.1 s; tocar y subir 0.1 s; glúteo levantado, cadera +16%; descenso a propósito, 28% y 37%). Misma cámara y sesión, un ejemplo de cada falta. Marcando en el primer cuadro y con la barra arriba, con errores simulados de ±10 px, los veredictos finales coincidieron. La pausa es lo más sensible al marcado (una misma pausa midió entre 1.10 y 1.50 s) y los umbrales de pausa y glúteos se ajustaron con estos mismos datos: **falta validar con videos nuevos**.
    - Datos reales de prueba: `DatosRealesBanca.swift` (solo coordenadas).
 
-### ⏳ **PENDIENTE:**
+13. **Recorte manual dentro de la app** — al elegir el levantamiento en **Analizar** se abre `RecortarVideoView`: vista previa, línea de tiempo con dos manijas, "Ver el tramo" y "Usar todo el video" (viene elegido el video entero, así que sin recortar es un solo toque). `PrepararAnalisisView` encadena recorte → marcado (solo banca) → análisis.
+   - La lógica es un tipo puro (`SeleccionDeRecorte`): tramo mínimo de 2 s, manija más cercana al dedo, conversión posición ↔ segundos. Elegir el video entero equivale a no pasar rango.
+   - El tramo se recuerda por video en `<id>.recorte.json` (`AlmacenDeRecorte`), sin cambiar el modelo de datos; se borra con el video. El video original no se modifica.
+   - Sentadilla y peso muerto: el rango va a `analizar(rango:)`. Banca: el cuadro para marcar se elige dentro del tramo y el seguimiento termina en el final del recorte (`seguir(en:marcas:hasta:fpsMaximo:)`).
+   - **El visor muestra solo el fragmento:** video, curva, cursor y avance cuadro a cuadro quedan dentro del recorte, y los tiempos se cuentan desde su comienzo (también en el aviso del resultado). Internamente siguen siendo los del video original (`FragmentoDeVideo`).
+   - El visor usa el recorte **con el que se hizo ese análisis** (en `<id>.poses.json` o `<id>.banca.json`), no el último recordado. Los análisis de banca anteriores a este cambio no lo tienen: hay que volver a analizarlos para ver solo el fragmento.
+   - Verificado en el simulador con un video de banca recortado de 4 a 10 s: válido, mismo levantamiento detectado (5.1–8.3 s del original; 1.2–4.3 s del fragmento), visor de 0 a 6 s que se detiene en el final, y recorte recordado. Sentadilla y peso muerto recortados no se probaron con Vision real (falta el iPhone).
 
-7. **Recorte manual dentro de la app** — pantalla con línea de tiempo y dos manijas que guarda un rango de segundos y se lo pasa a `analizar(rango:)`.
+### ⏳ **PENDIENTE:**
 
 7b. **Captura en vivo con la cámara** (Punto 2, parte 2) — solo se puede probar en un iPhone físico.
 
@@ -231,7 +239,7 @@ VARPOWER/                              # Raíz del repo
 
 - **Vision no funciona en el simulador de iOS**: `VNDetectHumanBodyPoseRequest` falla con "Unable to setup request" (probado con imagen estática, CPU forzada y otras revisiones). El análisis real solo se puede probar en un iPhone físico. La app muestra un mensaje claro en ese caso, y los tests usan un detector falso.
 - **El CI (GitHub Actions) tampoco puede ejecutar Vision**, por la misma razón (corre en simulador).
-- **Press de banca:** si el seguidor se queda pegado a otra cosa puede no avisar: hay que mirar los recuadros en el visor. Un descenso en el último 5% del recorrido no se detecta. No se evalúan las órdenes del árbitro, los codos por debajo del hombro, los pies ni el bloqueo de codos. Probado en Mac y simulador (el seguimiento sí funciona ahí); falta el iPhone.
+- **Press de banca:** si el seguidor se queda pegado a otra cosa puede no avisar: hay que mirar los recuadros en el visor. Un descenso en el último 5% del recorrido no se detecta. No se evalúan las órdenes del árbitro, los codos por debajo del hombro, los pies ni el bloqueo de codos. Probado en Mac, simulador (el seguimiento sí funciona ahí) y en el iPhone del autor.
 - **Peso muerto filmado de frente**: el recorte funciona, pero el ángulo de la rodilla (regla del bloqueo) NO se puede medir de frente (cadera-rodilla-tobillo quedan alineados: ~180° siempre, así que la regla nunca falla). Para peso muerto hay que filmar de costado.
 - **Barra soltada (peso muerto)**: solo se detecta si las manos terminan por encima de la cadera. Soltar la barra y dejar los brazos colgando, o soltarla a pocos centímetros del piso, no se distingue con la pose del cuerpo: haría falta detectar la barra (trabajo futuro). Calibrada con un solo video nulo y uno válido, ambos de frente.
 - Las reglas de banca están calibradas con cuatro videos de un solo atleta (punto 12).
@@ -476,7 +484,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 219 tests (15 de XCTest y 204 de Swift Testing): reglas IPF, segmentación, banca por seguimiento (sintética y real), Core Data y migración, servicios de análisis y marcado. Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
+✅ 242 tests (15 de XCTest y 227 de Swift Testing): reglas IPF, segmentación, recorte manual, banca por seguimiento (sintética y real), Core Data y migración, servicios de análisis y marcado. Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -572,20 +580,20 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 219
+- **Tests escritos:** 242
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation, AVFoundation, PhotosUI, Vision
 
 ---
 
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
-1. Probar la banca en el iPhone y validarla con videos nuevos (incluida una pausa corta de 0.5 s); probar peso muerto de costado y sentadilla alta
-2. Recorte manual dentro de la app (rango de segundos)
-3. `ResultadoView` para el atleta
-4. Captura en vivo con la cámara
+1. `ResultadoView` para el atleta
+2. Inicio e historial de intentos (HU-007)
+3. Captura en vivo con la cámara y recorrido completo
+4. Calibración pendiente: banca con videos nuevos (incluida una pausa corta de 0.5 s), peso muerto de costado y sentadilla alta
 
 ---
 
-**Última actualización:** 29 de noviembre de 2026 (banca por seguimiento; build y tests OK)  
+**Última actualización:** 29 de noviembre de 2026 (recorte manual; build y tests OK)  
 **Autor del documento:** Claude (Anthropic) + Alexis Guzmán  
 **Versión:** 1.0

@@ -23,7 +23,7 @@ enum ErrorDeAnalisis: LocalizedError, Equatable {
         case .movimientoNoDetectado(let tipo):
             return "No se detectó un levantamiento de \(tipo.nombre.lowercased()) en el video. Revisá que hayas elegido el levantamiento correcto y que el movimiento se vea completo."
         case .ascensoIncompleto:
-            return "El video termina antes de que completes el levantamiento. Elegí un video que incluya hasta que terminás de subir."
+            return "El video (o el tramo que recortaste) termina antes de que completes el levantamiento. Tiene que incluir hasta que terminás de subir."
         case .faltanMarcas:
             return "Para analizar un press de banca hay que marcar los discos y la cadera en el video."
         case .senalInterrumpida(.pressBanca):
@@ -40,6 +40,8 @@ struct ResultadoDelAnalisis {
     let validacion: ResultadoValidacion
     let segmento: SegmentoDeIntento
     let duracionDelVideo: TimeInterval
+    /// El recorte que eligió el atleta; nil = todo el video.
+    var rango: ClosedRange<TimeInterval>? = nil
 }
 
 /// Caso de uso completo: video guardado → Vision → motor de reglas → Core Data.
@@ -112,18 +114,28 @@ struct AnalizarVideoService {
         case .success(let encontrada): evaluacion = encontrada
         case .failure(let error): throw Self.errorDeAnalisis(error, tipo: tipo)
         }
-        return try guardar(evaluacion.validacion, segmento: evaluacion.segmento, video: video, tipo: tipo)
+        return try guardar(evaluacion.validacion, segmento: evaluacion.segmento, video: video, tipo: tipo, rango: rango)
     }
 
     /// Analiza un press de banca siguiendo lo que el atleta marcó en un cuadro del video.
     ///
-    /// Se analiza desde el cuadro marcado hasta el final: ahí la barra tiene que estar todavía arriba.
+    /// Se analiza desde el cuadro marcado (ahí la barra tiene que estar todavía arriba) hasta el final del video
+    /// o del recorte.
+    ///
+    /// - Parameter rango: El recorte manual del atleta; nil = todo el video. El cuadro marcado tiene que estar
+    ///   dentro: de eso se encarga la pantalla de marcado, así que acá solo importa dónde termina.
     @discardableResult
-    func analizarBanca(_ video: Video, marcas: MarcasDeBanca, fpsMaximo: Double = 30) async throws -> ResultadoDelAnalisis {
+    func analizarBanca(
+        _ video: Video,
+        marcas: MarcasDeBanca,
+        fpsMaximo: Double = 30,
+        rango: ClosedRange<TimeInterval>? = nil
+    ) async throws -> ResultadoDelAnalisis {
         let archivo = try archivoExistente(de: video)
-        let seguimiento = try await seguidor.seguir(en: archivo, marcas: marcas, fpsMaximo: fpsMaximo)
+        let seguimiento = try await seguidor.seguir(en: archivo, marcas: marcas, hasta: rango?.upperBound, fpsMaximo: fpsMaximo)
         // Se guarda aunque el análisis se rechace: sirve para ver por qué.
-        try? almacenDeBanca.guardar(BancaGuardada(marcas: marcas, seguimiento: seguimiento), para: video.id)
+        let guardado = BancaGuardada(marcas: marcas, seguimiento: seguimiento, rangoAnalizado: rango.map { [$0.lowerBound, $0.upperBound] })
+        try? almacenDeBanca.guardar(guardado, para: video.id)
         almacenDePoses.eliminar(para: video.id)
 
         let evaluacion: EvaluacionDeBanca
@@ -131,7 +143,7 @@ struct AnalizarVideoService {
         case .success(let encontrada): evaluacion = encontrada
         case .failure(let error): throw Self.errorDeAnalisis(error, tipo: .pressBanca)
         }
-        return try guardar(evaluacion.validacion, segmento: evaluacion.segmento, video: video, tipo: .pressBanca)
+        return try guardar(evaluacion.validacion, segmento: evaluacion.segmento, video: video, tipo: .pressBanca, rango: rango)
     }
 
     // MARK: - Comunes
@@ -157,7 +169,8 @@ struct AnalizarVideoService {
         _ resultado: ResultadoValidacion,
         segmento: SegmentoDeIntento,
         video: Video,
-        tipo: TipoLevantamiento
+        tipo: TipoLevantamiento,
+        rango: ClosedRange<TimeInterval>?
     ) throws -> ResultadoDelAnalisis {
         // Si no se pudo medir NINGUNA regla no hay nada que guardar. Si se midió alguna, se guarda: las otras quedan
         // como "no evaluables" y el intento no se declara válido.
@@ -176,6 +189,6 @@ struct AnalizarVideoService {
             context.rollback()
             throw error
         }
-        return ResultadoDelAnalisis(validacion: resultado, segmento: segmento, duracionDelVideo: video.duracionSegundos)
+        return ResultadoDelAnalisis(validacion: resultado, segmento: segmento, duracionDelVideo: video.duracionSegundos, rango: rango)
     }
 }

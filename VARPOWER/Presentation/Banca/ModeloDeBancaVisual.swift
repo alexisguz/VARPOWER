@@ -9,9 +9,11 @@ struct ModeloDeBancaVisual: DatosDelGrafico {
     let evaluacion: Result<EvaluacionDeBanca, ErrorDeEvaluacion>
     let marcas: [MarcaDeAnalisis]
     let duracion: TimeInterval
+    let rango: ClosedRange<TimeInterval>?
 
-    init(seguimiento: SeguimientoDeBanca, duracionDelVideo: TimeInterval? = nil) {
+    init(seguimiento: SeguimientoDeBanca, duracionDelVideo: TimeInterval? = nil, rango: ClosedRange<TimeInterval>? = nil) {
         self.seguimiento = seguimiento
+        self.rango = rango
         self.curva = curvaDeLaBarra(seguimiento)
         self.duracion = max(duracionDelVideo ?? 0, curva.last?.timestamp ?? 0)
         let evaluacion = evaluarBanca(seguimiento)
@@ -55,7 +57,8 @@ struct ModeloDeBancaVisual: DatosDelGrafico {
         switch evaluacion {
         case .success(let evaluado):
             var lineas = [evaluado.validacion.resumen, ""]
-            lineas.append(String(format: "Tramo analizado: %.1f s a %.1f s.", evaluado.segmento.inicio, evaluado.segmento.fin))
+            let fragmento = FragmentoDeVideo(rango: rango, duracionDelVideo: duracion)
+            lineas.append(String(format: "Tramo analizado: %.1f s a %.1f s.", fragmento.relativo(evaluado.segmento.inicio), fragmento.relativo(evaluado.segmento.fin)))
             lineas.append(contentsOf: Self.mediciones(evaluado))
             return lineas.joined(separator: "\n")
         case .failure(let error):

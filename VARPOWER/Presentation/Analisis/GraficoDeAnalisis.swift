@@ -8,7 +8,9 @@ struct GraficoDeAnalisis: View {
 
     var body: some View {
         let tiempo = reproductor.tiempo
-        let duracion = max(reproductor.duracion, modelo.duracion)
+        let rango = modelo.rango
+        // Con recorte el eje va de un borde al otro del fragmento; sin recorte, abarca el video entero.
+        let fragmento = FragmentoDeVideo(rango: rango, duracionDelVideo: rango == nil ? max(reproductor.duracion, modelo.duracion) : modelo.duracion)
 
         VStack(spacing: 4) {
             HStack {
@@ -20,7 +22,7 @@ struct GraficoDeAnalisis: View {
             }
 
             GeometryReader { geo in
-                let geometria = GeometriaDelGrafico(duracion: duracion, rangoDeAltura: modelo.rangoDeAltura, tamaño: geo.size)
+                let geometria = GeometriaDelGrafico(duracion: fragmento.duracion, rangoDeAltura: modelo.rangoDeAltura, tamaño: geo.size, inicio: fragmento.inicio)
                 Canvas { contexto, tamaño in
                     // Tramo analizado
                     if let tramo = modelo.tramo {
@@ -31,7 +33,7 @@ struct GraficoDeAnalisis: View {
 
                     // Curva
                     var curva = Path()
-                    for (indice, muestra) in modelo.curva.enumerated() {
+                    for (indice, muestra) in modelo.curva.filter({ fragmento.contiene($0.timestamp) }).enumerated() {
                         let punto = geometria.punto(muestra)
                         indice == 0 ? curva.move(to: punto) : curva.addLine(to: punto)
                     }
@@ -67,11 +69,11 @@ struct GraficoDeAnalisis: View {
             HStack {
                 Text("0 s")
                 Spacer()
-                Text(String(format: "%.1f s", tiempo))
+                Text(String(format: "%.1f s", fragmento.relativo(tiempo)))
                     .foregroundColor(.yellow)
                     .monospacedDigit()
                 Spacer()
-                Text(String(format: "%.1f s", duracion))
+                Text(String(format: "%.1f s", fragmento.duracion))
             }
             .font(.caption2)
             .foregroundColor(AppTheme.textSecondary)

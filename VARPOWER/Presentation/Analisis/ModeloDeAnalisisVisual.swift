@@ -23,6 +23,8 @@ protocol DatosDelGrafico {
     var marcas: [MarcaDeAnalisis] { get }
     var duracion: TimeInterval { get }
     var nombreDeLaCurva: String { get }
+    /// El recorte con el que se hizo el análisis: es lo único que se muestra. nil = todo el video.
+    var rango: ClosedRange<TimeInterval>? { get }
 }
 
 extension DatosDelGrafico {
@@ -48,17 +50,20 @@ struct ModeloDeAnalisisVisual: DatosDelGrafico {
     /// nil si no se pudo evaluar el intento.
     let validacion: ResultadoValidacion?
     let marcas: [MarcaDeAnalisis]
-    /// Duración que abarca el gráfico (la del video, si se conoce).
+    /// Duración del video completo, si se conoce.
     let duracion: TimeInterval
+    let rango: ClosedRange<TimeInterval>?
 
-    init(extraccion: ExtraccionDePoses, tipo: TipoLevantamiento, duracionDelVideo: TimeInterval? = nil) {
+    init(extraccion: ExtraccionDePoses, tipo: TipoLevantamiento, duracionDelVideo: TimeInterval? = nil, rango: ClosedRange<TimeInterval>? = nil) {
         self.tipo = tipo
+        self.rango = rango
         self.muestras = extraccion.muestras.sorted { $0.timestamp < $1.timestamp }
         self.fotogramas = TraductorDePose.fotogramas(de: extraccion)
         self.curva = curvaDeAltura(tipo, secuencia: fotogramas)?.serie ?? []
         self.duracion = max(duracionDelVideo ?? 0, muestras.last?.timestamp ?? 0)
 
-        let evaluacion = evaluarIntento(tipo, secuencia: fotogramas)
+        // Con el mismo rango que usó el análisis, para que nunca den veredictos distintos.
+        let evaluacion = evaluarIntento(tipo, secuencia: fotogramas, rango: rango)
         self.evaluacion = evaluacion
         if case .success(let evaluado) = evaluacion {
             self.validacion = evaluado.validacion
@@ -113,7 +118,8 @@ struct ModeloDeAnalisisVisual: DatosDelGrafico {
             let tramo = evaluado.segmento
             var lineas = [evaluado.validacion.resumen]
             lineas.append("")
-            lineas.append("Tramo analizado: \(Self.segundos(tramo.inicio)) a \(Self.segundos(tramo.fin)).")
+            let fragmento = FragmentoDeVideo(rango: rango, duracionDelVideo: duracion)
+            lineas.append("Tramo analizado: \(Self.segundos(fragmento.relativo(tramo.inicio))) a \(Self.segundos(fragmento.relativo(tramo.fin))).")
             if tramo.repeticionesDetectadas > 1 {
                 lineas.append("Se detectaron \(tramo.repeticionesDetectadas) repeticiones; se analizó la de mayor recorrido.")
             }

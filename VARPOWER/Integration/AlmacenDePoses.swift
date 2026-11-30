@@ -50,10 +50,19 @@ nonisolated struct AlmacenDePoses {
 
     /// nil si no hay archivo o está dañado (se trata igual: no hay análisis guardado).
     func cargar(para idDelVideo: UUID) -> ExtraccionDePoses? {
+        leer(para: idDelVideo).map(Self.decodificar)
+    }
+
+    /// El recorte con el que se extrajeron las posiciones guardadas. nil = todo el video.
+    func cargarRango(para idDelVideo: UUID) -> ClosedRange<TimeInterval>? {
+        rangoGuardado(leer(para: idDelVideo)?.rangoAnalizado)
+    }
+
+    private func leer(para idDelVideo: UUID) -> PosesGuardadas? {
         guard let datos = try? Data(contentsOf: url(para: idDelVideo)),
               let guardadas = try? JSONDecoder().decode(PosesGuardadas.self, from: datos),
               guardadas.version == 1 else { return nil }
-        return Self.decodificar(guardadas)
+        return guardadas
     }
 
     func eliminar(para idDelVideo: UUID) {
