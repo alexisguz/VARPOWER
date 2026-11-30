@@ -11,6 +11,8 @@ struct AnalisisVisualView: View {
 
     @State private var reproductor: ReproductorDeAnalisis?
     @State private var extraccion: ExtraccionDePoses?
+    /// El recorte de las posiciones guardadas, para recalcular con el mismo al cambiar de levantamiento.
+    @State private var rango: ClosedRange<TimeInterval>?
     @State private var modelo: ModeloDeAnalisisVisual?
     @State private var modeloDeBanca: ModeloDeBancaVisual?
     @State private var tipo: TipoLevantamiento = .sentadilla
@@ -148,21 +150,24 @@ struct AnalisisVisualView: View {
         guard !cargado else { return }
         let servicio = VideoService(context: context)
         // Al analizar de una forma se borra lo guardado de la otra, así que a lo sumo hay una de las dos.
+        // Se muestra el recorte con el que se hizo ESE análisis (no el último que se haya elegido).
+        let almacenDePoses = AlmacenDePoses(directorio: servicio.directorio)
         if let banca = AlmacenDeBanca(directorio: servicio.directorio).cargar(para: video.id) {
-            modeloDeBanca = ModeloDeBancaVisual(seguimiento: banca.seguimiento, duracionDelVideo: video.duracionSegundos)
-            reproductor = ReproductorDeAnalisis(url: servicio.urlDelArchivo(de: video))
-        } else if let guardado = AlmacenDePoses(directorio: servicio.directorio).cargar(para: video.id) {
+            modeloDeBanca = ModeloDeBancaVisual(seguimiento: banca.seguimiento, duracionDelVideo: video.duracionSegundos, rango: banca.rango)
+            reproductor = ReproductorDeAnalisis(url: servicio.urlDelArchivo(de: video), rango: banca.rango)
+        } else if let guardado = almacenDePoses.cargar(para: video.id) {
             extraccion = guardado
+            rango = almacenDePoses.cargarRango(para: video.id)
             if let anterior = video.intento.flatMap({ TipoLevantamiento(rawValue: $0.tipoLevantamiento) }) { tipo = anterior }
-            modelo = ModeloDeAnalisisVisual(extraccion: guardado, tipo: tipo, duracionDelVideo: video.duracionSegundos)
-            reproductor = ReproductorDeAnalisis(url: servicio.urlDelArchivo(de: video))
+            modelo = ModeloDeAnalisisVisual(extraccion: guardado, tipo: tipo, duracionDelVideo: video.duracionSegundos, rango: rango)
+            reproductor = ReproductorDeAnalisis(url: servicio.urlDelArchivo(de: video), rango: rango)
         }
         cargado = true
     }
 
     private func recalcular(para nuevo: TipoLevantamiento) {
         guard let extraccion else { return }
-        modelo = ModeloDeAnalisisVisual(extraccion: extraccion, tipo: nuevo, duracionDelVideo: video.duracionSegundos)
+        modelo = ModeloDeAnalisisVisual(extraccion: extraccion, tipo: nuevo, duracionDelVideo: video.duracionSegundos, rango: rango)
     }
 
     private static func rotulo(_ velocidad: Float) -> String {

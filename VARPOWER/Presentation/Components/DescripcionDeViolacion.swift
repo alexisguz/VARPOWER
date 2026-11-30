@@ -77,7 +77,9 @@ extension ResultadoDelAnalisis {
     /// Veredicto más el tramo que se analizó y los avisos sobre el video.
     var resumen: String {
         var lineas = [validacion.resumen, ""]
-        lineas.append("Tramo analizado: \(Self.formatear(segmento.inicio)) a \(Self.formatear(segmento.fin)) (de \(Self.formatear(duracionDelVideo))).")
+        // Con recorte, los tiempos se cuentan desde el comienzo del fragmento, igual que en el visor.
+        let fragmento = FragmentoDeVideo(rango: rango, duracionDelVideo: duracionDelVideo)
+        lineas.append("Tramo analizado: \(Self.formatear(fragmento.relativo(segmento.inicio))) a \(Self.formatear(fragmento.relativo(segmento.fin))) (de \(Self.formatear(fragmento.duracion))\(rango == nil ? "" : " recortados")).")
         if segmento.repeticionesDetectadas > 1 {
             lineas.append("Se detectaron \(segmento.repeticionesDetectadas) repeticiones; se analizó la de mayor recorrido.")
         }

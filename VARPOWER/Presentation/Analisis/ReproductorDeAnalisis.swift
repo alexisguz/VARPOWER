@@ -15,12 +15,25 @@ final class ReproductorDeAnalisis {
     private(set) var tamañoDelVideo: CGSize = .zero
     private(set) var velocidad: Float = 1
 
+    /// El recorte que se reproduce; nil = todo el video.
+    @ObservationIgnored private let rango: ClosedRange<TimeInterval>?
+
     @ObservationIgnored private var observadorDeTiempo: Any?
     @ObservationIgnored private var observadorDeFin: NSObjectProtocol?
 
-    init(url: URL) {
+    /// Lo que se puede reproducir: el recorte, o el video entero.
+    private var fragmento: FragmentoDeVideo { FragmentoDeVideo(rango: rango, duracionDelVideo: duracion) }
+
+    init(url: URL, rango: ClosedRange<TimeInterval>? = nil) {
+        self.rango = rango
         player = AVPlayer(playerItem: AVPlayerItem(url: url))
         player.actionAtItemEnd = .pause
+        if let rango {
+            // El propio reproductor se detiene en el final del recorte, sin pasarse ni un cuadro.
+            player.currentItem?.forwardPlaybackEndTime = CMTime(seconds: rango.upperBound, preferredTimescale: 600)
+            tiempo = rango.lowerBound
+            player.seek(to: CMTime(seconds: rango.lowerBound, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
 
         // 60 avisos por segundo alcanzan para que el esqueleto siga cada cuadro de un video de 30 fps.
         observadorDeTiempo = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 60), queue: .main) { [weak self] instante in
@@ -59,14 +72,15 @@ final class ReproductorDeAnalisis {
             estaReproduciendo = false
         } else {
             // Si estaba al final, arranca de nuevo.
-            if duracion > 0, tiempo >= duracion - 0.05 { ir(a: 0) }
+            if fragmento.fin > 0, tiempo >= fragmento.fin - 0.05 { ir(a: fragmento.inicio) }
             player.rate = velocidad
             estaReproduciendo = true
         }
     }
 
     func ir(a nuevoTiempo: TimeInterval) {
-        let destino = min(max(nuevoTiempo, 0), duracion > 0 ? duracion : nuevoTiempo)
+        // Mientras no se conozca la duración (y no haya recorte) solo se evita ir antes del comienzo.
+        let destino = fragmento.fin > 0 ? fragmento.limitar(nuevoTiempo) : max(nuevoTiempo, 0)
         tiempo = destino
         player.seek(to: CMTime(seconds: destino, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
@@ -75,7 +89,13 @@ final class ReproductorDeAnalisis {
     func avanzarCuadros(_ cuadros: Int) {
         if estaReproduciendo { reproducirOPausar() }
         player.currentItem?.step(byCount: cuadros)
-        tiempo = player.currentTime().seconds
+        let nuevo = player.currentTime().seconds
+        // Cuadro a cuadro se podría salir del recorte: se vuelve al borde.
+        if rango != nil, !fragmento.contiene(nuevo) {
+            ir(a: nuevo)
+        } else {
+            tiempo = nuevo
+        }
     }
 
     func cambiarVelocidad(_ nueva: Float) {

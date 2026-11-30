@@ -5,15 +5,32 @@ import SwiftUI
 struct MarcarBancaView: View {
     let url: URL
     let duracion: TimeInterval
+    /// El recorte elegido: el cuadro para marcar se elige dentro de él. nil = todo el video.
+    let rango: ClosedRange<TimeInterval>?
     let onAnalizar: (MarcasDeBanca) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
-    @State private var tiempo: TimeInterval = 0
+    @State private var tiempo: TimeInterval
     @State private var cuadro: UIImage?
     @State private var marcado = MarcadoDeBanca()
     @State private var arrastre: (desde: CGPoint, hasta: CGPoint)?
     @State private var noSePudoLeer = false
+
+    init(url: URL, duracion: TimeInterval, rango: ClosedRange<TimeInterval>? = nil, onAnalizar: @escaping (MarcasDeBanca) -> Void) {
+        self.url = url
+        self.duracion = duracion
+        self.rango = rango
+        self.onAnalizar = onAnalizar
+        _tiempo = State(initialValue: rango?.lowerBound ?? 0)
+    }
+
+    private var tiemposParaMarcar: ClosedRange<TimeInterval> {
+        let desde = rango?.lowerBound ?? 0
+        let hasta = min(rango?.upperBound ?? duracion, duracion)
+        // Un poco antes del final: desde el último cuadro no queda nada que seguir.
+        return desde...max(hasta - 0.1, desde + 0.1)
+    }
 
     var body: some View {
         ZStack {
@@ -118,7 +135,7 @@ struct MarcarBancaView: View {
                 .foregroundColor(AppTheme.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack {
-                Slider(value: $tiempo, in: 0...max(duracion - 0.1, 0.1))
+                Slider(value: $tiempo, in: tiemposParaMarcar)
                     .tint(AppTheme.accent)
                 Text(String(format: "%.1f s", tiempo))
                     .font(.caption.monospacedDigit())

@@ -5,6 +5,16 @@ nonisolated struct BancaGuardada: Codable, Equatable, Sendable {
     var version = 1
     var marcas: MarcasDeBanca
     var seguimiento: SeguimientoDeBanca
+    /// El recorte con el que se analizó, en segundos. nil = todo el video (y en los análisis anteriores al recorte).
+    var rangoAnalizado: [Double]?
+
+    var rango: ClosedRange<TimeInterval>? { rangoGuardado(rangoAnalizado) }
+}
+
+/// Un rango guardado como [inicio, fin]. nil si no hay o no tiene sentido.
+nonisolated func rangoGuardado(_ valores: [Double]?) -> ClosedRange<TimeInterval>? {
+    guard let valores, valores.count == 2, valores[0] >= 0, valores[1] > valores[0] else { return nil }
+    return valores[0]...valores[1]
 }
 
 /// Guarda y recupera el seguimiento de cada video de banca, junto al archivo del video (`<id>.banca.json`), para

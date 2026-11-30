@@ -37,7 +37,8 @@ enum ErrorDeSeguimiento: LocalizedError, Equatable {
 
 /// Sigue en el video lo que el atleta marcó. Es un protocolo para poder reemplazarlo en los tests.
 nonisolated protocol SeguidorDeBanca {
-    func seguir(en url: URL, marcas: MarcasDeBanca, fpsMaximo: Double) async throws -> SeguimientoDeBanca
+    /// - Parameter hasta: Segundo del video donde termina el seguimiento (el final del recorte); nil = hasta el final.
+    func seguir(en url: URL, marcas: MarcasDeBanca, hasta: TimeInterval?, fpsMaximo: Double) async throws -> SeguimientoDeBanca
 }
 
 /// Implementación real con `VNTrackObjectRequest`: no necesita entrenar ningún modelo y corre en el dispositivo.
@@ -55,19 +56,20 @@ nonisolated struct SeguidorVision: SeguidorDeBanca {
     }
 
     @concurrent
-    func seguir(en url: URL, marcas: MarcasDeBanca, fpsMaximo: Double) async throws -> SeguimientoDeBanca {
+    func seguir(en url: URL, marcas: MarcasDeBanca, hasta: TimeInterval?, fpsMaximo: Double) async throws -> SeguimientoDeBanca {
         let asset = AVURLAsset(url: url)
         guard let pista = try await asset.loadTracks(withMediaType: .video).first else { throw ErrorDeSeguimiento.noSePudoLeer }
         let duracion = try await asset.load(.duration).seconds
         let fpsDelVideo = Double(try await pista.load(.nominalFrameRate))
         let fps = min(fpsMaximo, fpsDelVideo > 0 ? fpsDelVideo : fpsMaximo)
-        guard duracion.isFinite, fps > 0, marcas.tiempo < duracion else { throw ErrorDeSeguimiento.noSePudoLeer }
+        let fin = min(hasta ?? duracion, duracion)
+        guard duracion.isFinite, fps > 0, marcas.tiempo < fin else { throw ErrorDeSeguimiento.noSePudoLeer }
 
         let generador = AVAssetImageGenerator(asset: asset)
         generador.appliesPreferredTrackTransform = true   // imágenes derechas, como las ve el atleta al marcar
         generador.requestedTimeToleranceBefore = .zero
         generador.requestedTimeToleranceAfter = .zero
-        let cuadros = max(Int((duracion - marcas.tiempo) * fps), 1)
+        let cuadros = max(Int((fin - marcas.tiempo) * fps), 1)
         let tiempos = (0..<cuadros).map { CMTime(seconds: marcas.tiempo + Double($0) / fps, preferredTimescale: 600) }
 
         let cajas = [marcas.discoCercano, marcas.discoLejano, marcas.cadera]

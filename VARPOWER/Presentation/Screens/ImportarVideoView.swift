@@ -21,6 +21,13 @@ struct VideoSeleccionado: Transferable {
     }
 }
 
+/// El video y el levantamiento elegidos, mientras se recorta (y en banca se marca) antes de analizar.
+struct AnalisisPorPreparar: Identifiable {
+    let id = UUID()
+    let video: Video
+    let tipo: TipoLevantamiento
+}
+
 /// Importar un video desde la galería (paso 2 del roadmap: captura/importación).
 /// El selector de fotos del sistema corre fuera de la app, así que no requiere permiso de galería.
 struct ImportarVideoView: View {
@@ -36,7 +43,7 @@ struct ImportarVideoView: View {
     @State private var resultadoDelAnalisis: String?
     @State private var videoAnalizado: Video?
     @State private var videoParaVer: Video?
-    @State private var videoParaMarcar: Video?
+    @State private var porPreparar: AnalisisPorPreparar?
 
     init(atleta: Atleta) {
         self.atleta = atleta
@@ -88,13 +95,18 @@ struct ImportarVideoView: View {
             AnalisisVisualView(video: video)
                 .environment(\.managedObjectContext, context)
         }
-        .fullScreenCover(item: $videoParaMarcar) { video in
-            MarcarBancaView(
-                url: VideoService(context: context).urlDelArchivo(de: video),
-                duracion: video.duracionSegundos
-            ) { marcas in
-                Task { await analizarBanca(video, marcas: marcas) }
-            }
+        .fullScreenCover(item: $porPreparar) { pedido in
+            PrepararAnalisisView(
+                url: VideoService(context: context).urlDelArchivo(de: pedido.video),
+                video: pedido.video,
+                tipo: pedido.tipo,
+                onAnalizar: { rango in
+                    Task { await analizar(pedido.video, como: pedido.tipo, rango: rango) }
+                },
+                onAnalizarBanca: { marcas, rango in
+                    Task { await analizarBanca(pedido.video, marcas: marcas, rango: rango) }
+                }
+            )
         }
         .onChange(of: seleccion) { _, nuevo in
             guard let nuevo else { return }
@@ -146,14 +158,7 @@ struct ImportarVideoView: View {
                         }
                         Menu(video.estaAnalizado ? "Re-analizar" : "Analizar") {
                             ForEach(TipoLevantamiento.todos, id: \.self) { tipo in
-                                Button(tipo.nombre) {
-                                    // La banca necesita que el atleta marque los discos y la cadera.
-                                    if tipo == .pressBanca {
-                                        videoParaMarcar = video
-                                    } else {
-                                        Task { await analizar(video, como: tipo) }
-                                    }
-                                }
+                                Button(tipo.nombre) { porPreparar = AnalisisPorPreparar(video: video, tipo: tipo) }
                             }
                         }
                         .foregroundColor(AppTheme.accent)
@@ -197,11 +202,11 @@ struct ImportarVideoView: View {
             || AlmacenDeBanca(directorio: VideoService.directorioPorDefecto).existe(para: video.id)
     }
 
-    private func analizar(_ video: Video, como tipo: TipoLevantamiento) async {
+    private func analizar(_ video: Video, como tipo: TipoLevantamiento, rango: ClosedRange<TimeInterval>?) async {
         analizandoID = video.id
         defer { analizandoID = nil }
         do {
-            let resultado = try await AnalizarVideoService(context: context).analizar(video, tipo: tipo)
+            let resultado = try await AnalizarVideoService(context: context).analizar(video, tipo: tipo, rango: rango)
             videoAnalizado = video
             resultadoDelAnalisis = "\(tipo.nombre)\n\n\(resultado.resumen)"
         } catch {
@@ -209,11 +214,11 @@ struct ImportarVideoView: View {
         }
     }
 
-    private func analizarBanca(_ video: Video, marcas: MarcasDeBanca) async {
+    private func analizarBanca(_ video: Video, marcas: MarcasDeBanca, rango: ClosedRange<TimeInterval>?) async {
         analizandoID = video.id
         defer { analizandoID = nil }
         do {
-            let resultado = try await AnalizarVideoService(context: context).analizarBanca(video, marcas: marcas)
+            let resultado = try await AnalizarVideoService(context: context).analizarBanca(video, marcas: marcas, rango: rango)
             videoAnalizado = video
             resultadoDelAnalisis = "\(TipoLevantamiento.pressBanca.nombre)\n\n\(resultado.resumen)"
         } catch {

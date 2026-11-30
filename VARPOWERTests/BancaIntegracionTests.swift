@@ -8,8 +8,15 @@ import Testing
 nonisolated struct SeguidorFalso: SeguidorDeBanca {
     let seguimiento: SeguimientoDeBanca
 
-    func seguir(en url: URL, marcas: MarcasDeBanca, fpsMaximo: Double) async throws -> SeguimientoDeBanca {
-        seguimiento
+    func seguir(en url: URL, marcas: MarcasDeBanca, hasta: TimeInterval?, fpsMaximo: Double) async throws -> SeguimientoDeBanca {
+        // Como el real: no entrega posiciones posteriores al final pedido.
+        guard let hasta else { return seguimiento }
+        return SeguimientoDeBanca(
+            diametroDelDisco: seguimiento.diametroDelDisco,
+            discoCercano: seguimiento.discoCercano.filter { $0.tiempo <= hasta },
+            discoLejano: seguimiento.discoLejano.filter { $0.tiempo <= hasta },
+            cadera: seguimiento.cadera.filter { $0.tiempo <= hasta }
+        )
     }
 }
 
