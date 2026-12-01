@@ -83,14 +83,14 @@ struct ModeloDeBancaVisual: DatosDelGrafico {
         for violacion in evaluado.validacion.violaciones {
             switch violacion {
             case .sinPausaEnPecho:
-                marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: evaluado.pausa?.inicio ?? evaluado.segmento.tiempoDelExtremo, titulo: "Sin pausa"))
+                marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: evaluado.pausa?.inicio ?? evaluado.segmento.tiempoDelExtremo, titulo: "Sin pausa", regla: .pausaEnPecho))
             case .descensoEnLaSubida(_, let ladoLejano):
                 if let medicion = ladoLejano ? evaluado.descensoLejano : evaluado.descensoCercano {
-                    marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: medicion.tiempo, titulo: "Descenso"))
+                    marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: medicion.tiempo, titulo: "Descenso", regla: .descensoEnLaSubida))
                 }
             case .gluteosDespegados:
                 if let medicion = evaluado.cadera {
-                    marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: medicion.tiempo, titulo: "Glúteos"))
+                    marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: medicion.tiempo, titulo: "Glúteos", regla: .gluteosEnBanco))
                 }
             default:
                 break

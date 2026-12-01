@@ -20,7 +20,9 @@ struct AnalisisService {
         video: Video,
         tipo: TipoLevantamiento,
         inicioSegundos: Double = 0,
-        finSegundos: Double? = nil
+        finSegundos: Double? = nil,
+        repeticionesDetectadas: Int = 1,
+        ascensoCompleto: Bool = true
     ) throws {
         // 1. Crear la entidad Intento
         let entity = NSEntityDescription.entity(forEntityName: "Intento", in: context)!
@@ -32,6 +34,11 @@ struct AnalisisService {
         // Distingue un intento "incompleto" (no válido, pero sin faltas) de uno nulo.
         let sinEvaluar = resultado.reglasNoEvaluables.map(\.rawValue)
         intento.reglasNoEvaluables = sinEvaluar.isEmpty ? nil : sinEvaluar.joined(separator: ",")
+        intento.detalle = DetalleDelResultado(
+            resultado,
+            repeticionesDetectadas: repeticionesDetectadas,
+            ascensoCompleto: ascensoCompleto
+        ).comoTexto()
         intento.inicioSegundos = inicioSegundos
         intento.finSegundos = finSegundos ?? video.duracionSegundos
         intento.video = video

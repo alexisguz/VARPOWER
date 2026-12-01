@@ -5,6 +5,8 @@ import SwiftUI
 /// seguidos), la curva de la cadera o la barra, y el veredicto. Sirve para ver POR QUÉ la app decide lo que decide.
 struct AnalisisVisualView: View {
     let video: Video
+    /// Instante del video original en el que abrir (el de una falta). nil = el comienzo.
+    var momentoInicial: TimeInterval? = nil
 
     @Environment(\.managedObjectContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -162,6 +164,7 @@ struct AnalisisVisualView: View {
             modelo = ModeloDeAnalisisVisual(extraccion: guardado, tipo: tipo, duracionDelVideo: video.duracionSegundos, rango: rango)
             reproductor = ReproductorDeAnalisis(url: servicio.urlDelArchivo(de: video), rango: rango)
         }
+        if let momentoInicial { reproductor?.ir(a: momentoInicial) }
         cargado = true
     }
 

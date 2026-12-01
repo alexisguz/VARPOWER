@@ -12,6 +12,8 @@ struct MarcaDeAnalisis: Equatable, Identifiable {
     let tipo: Tipo
     let tiempo: TimeInterval
     let titulo: String
+    /// La regla que se incumple en ese momento (solo en las marcas de tipo `violacion`).
+    var regla: ReglaIPF? = nil
 
     var id: String { "\(tipo)-\(titulo)-\(tiempo)" }
 }
@@ -147,7 +149,7 @@ struct ModeloDeAnalisisVisual: DatosDelGrafico {
         let tramo = evaluacion.segmento
         let reglas = evaluacion.validacion
         if let suelta = evaluacion.suelta {
-            return [MarcaDeAnalisis(tipo: .violacion, tiempo: suelta.tiempo, titulo: "Barra soltada")]
+            return [MarcaDeAnalisis(tipo: .violacion, tiempo: suelta.tiempo, titulo: "Barra soltada", regla: .controlDeLaBarra)]
         }
         var marcas = [MarcaDeAnalisis(
             tipo: .extremo,
@@ -157,10 +159,10 @@ struct ModeloDeAnalisisVisual: DatosDelGrafico {
         guard tipo == .sentadilla else { return marcas }
 
         if reglas.violaciones.contains(.reboteEnFondo), let medicion = medirReboteDeLaCadera(enElTramo) {
-            marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: medicion.tiempoDeLaCaida, titulo: "Rebote"))
+            marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: medicion.tiempoDeLaCaida, titulo: "Rebote", regla: .rebote))
         }
         if reglas.violaciones.contains(where: { if case .profundidadInsuficiente = $0 { return true } else { return false } }) {
-            marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: tramo.tiempoDelExtremo, titulo: "Profundidad insuficiente"))
+            marcas.append(MarcaDeAnalisis(tipo: .violacion, tiempo: tramo.tiempoDelExtremo, titulo: "Profundidad insuficiente", regla: .profundidad))
         }
         return marcas
     }

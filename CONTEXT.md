@@ -174,7 +174,7 @@ VARPOWER/                              # Raíz del repo
    - `TraductorDePose`: `VNHumanBodyPoseObservation.JointName` → `NombreArticulacion`, descartando puntos de baja confianza (< 0.3).
    - `AnalizarVideoService`: video → Vision → motor de reglas → Core Data. Rechaza (sin guardar nada) si no se detecta al atleta o si el motor no puede medir las reglas.
    - Con varias personas en cuadro se elige a la de mayor confianza total.
-   - Botón **Analizar** en la lista de videos (provisorio, hasta tener `ResultadoView`).
+   - Botón **Analizar** en la lista de videos.
 
 7. **Recorte automático del intento** — el video ya NO necesita estar recortado. `segmentar()` busca en una curva de altura (la cadera en sentadilla; la barra —las muñecas— en press de banca y peso muerto) dónde empieza y termina el levantamiento, y las reglas se aplican solo a ese tramo:
    - Suaviza con mediana móvil (0.2 s), ubica el fondo/pico, mide el recorrido y toma como referencia la posición inicial.
@@ -188,7 +188,7 @@ VARPOWER/                              # Raíz del repo
 
 8. **Ícono de la app** — una "V" blanca con una barra y discos en el rojo de acento, sobre fondo oscuro. Tres variantes en `Assets.xcassets/AppIcon.appiconset` (normal, oscuro y monocromático para íconos tintados de iOS), de 1024×1024 sin transparencia.
 
-9. **Pantalla de análisis visual** (el "overlay 2D" del roadmap) — el video con el esqueleto que detectó Vision dibujado cuadro a cuadro, y debajo la curva de la cadera (o la barra en banca) con el tramo analizado sombreado, el fondo/lockout y las violaciones marcadas, y un cursor que sigue el video (se arrastra para ir a cualquier momento). Controles: reproducir/pausar, velocidad (¼×, ½×, 1×), avance cuadro a cuadro, y un selector de levantamiento que recalcula todo. Se abre con el botón **Ver** de la lista de videos o desde el aviso del resultado.
+9. **Pantalla de análisis visual** (el "overlay 2D" del roadmap) — el video con el esqueleto que detectó Vision dibujado cuadro a cuadro, y debajo la curva de la cadera (o la barra en banca) con el tramo analizado sombreado, el fondo/lockout y las violaciones marcadas, y un cursor que sigue el video (se arrastra para ir a cualquier momento). Controles: reproducir/pausar, velocidad (¼×, ½×, 1×), avance cuadro a cuadro, y un selector de levantamiento que recalcula todo. Se abre desde la pantalla de resultado (punto 14); el botón **Ver** de la lista queda para los análisis que no se completaron.
    - **Las posiciones se guardan** junto al video (`<id>.poses.json`, solo coordenadas, con protección completa y fuera del backup) apenas se extraen, **incluso si el análisis se rechaza**: sirven justamente para ver por qué. La pantalla lee ese archivo y recalcula el tramo y las reglas al abrirse, sin volver a pasar el video por Vision. Eliminar el video borra también ese archivo.
    - Esqueleto en verde dentro del tramo analizado y en gris fuera; puntos naranjas = Vision con poca confianza (< 0.5).
    - Videos analizados antes de esta función no tienen posiciones guardadas: hay que volver a analizarlos.
@@ -222,15 +222,21 @@ VARPOWER/                              # Raíz del repo
    - La lógica es un tipo puro (`SeleccionDeRecorte`): tramo mínimo de 2 s, manija más cercana al dedo, conversión posición ↔ segundos. Elegir el video entero equivale a no pasar rango.
    - El tramo se recuerda por video en `<id>.recorte.json` (`AlmacenDeRecorte`), sin cambiar el modelo de datos; se borra con el video. El video original no se modifica.
    - Sentadilla y peso muerto: el rango va a `analizar(rango:)`. Banca: el cuadro para marcar se elige dentro del tramo y el seguimiento termina en el final del recorte (`seguir(en:marcas:hasta:fpsMaximo:)`).
-   - **El visor muestra solo el fragmento:** video, curva, cursor y avance cuadro a cuadro quedan dentro del recorte, y los tiempos se cuentan desde su comienzo (también en el aviso del resultado). Internamente siguen siendo los del video original (`FragmentoDeVideo`).
+   - **El visor muestra solo el fragmento:** video, curva, cursor y avance cuadro a cuadro quedan dentro del recorte, y los tiempos se cuentan desde su comienzo (en el visor). Internamente siguen siendo los del video original (`FragmentoDeVideo`).
    - El visor usa el recorte **con el que se hizo ese análisis** (en `<id>.poses.json` o `<id>.banca.json`), no el último recordado. Los análisis de banca anteriores a este cambio no lo tienen: hay que volver a analizarlos para ver solo el fragmento.
    - Verificado en el simulador con un video de banca recortado de 4 a 10 s: válido, mismo levantamiento detectado (5.1–8.3 s del original; 1.2–4.3 s del fragmento), visor de 0 a 6 s que se detiene en el final, y recorte recordado. Sentadilla y peso muerto recortados no se probaron con Vision real (falta el iPhone).
+
+14. **Pantalla de resultado para el atleta** (`ResultadoView`) — reemplaza al aviso emergente: se abre sola al terminar un análisis y con **Ver resultado** en la lista.
+   - Veredicto (válido, válido con puntos para revisar, nulo o incompleto) con ícono y texto, no solo color. Secciones: avisos, qué falló (medición, consejo y "Ver este momento"), sin evaluar (cómo medirlo) y reglas cumplidas. Un solo botón principal: ver el video, o volver a analizar si quedó incompleto o no hay video de ese resultado.
+   - **Modelo de datos versión 3** (`VARPOWER 3.xcdatamodel`): atributo opcional `Intento.detalle` (JSON, `DetalleDelResultado`) con el estado de cada regla, los avisos, las repeticiones y si el ascenso se completó. Migración automática, con test. Los análisis anteriores muestran veredicto y faltas, **sin dar ninguna regla por cumplida**, y piden volver a analizar.
+   - `VideoDelResultado` recalcula lo guardado para el visor y lo compara con el resultado (tramo y reglas incumplidas). Si no coincide (p. ej. un intento posterior rechazado) no ubica faltas y lo aclara.
+   - Diseño revisado con la skill `ui-ux-pro-max`: contraste ≥ 4,5:1, zonas táctiles ≥ 44 pt, estilos de texto de iOS (con tamaños de accesibilidad los botones se desplazan con el contenido).
+   - **Los consejos (`TextosDeResultado.swift`) son un borrador pendiente de revisión** por el autor o su entrenador.
+   - Verificado en el simulador: base anterior migrada, análisis sin detalle, banca nulo por pausa corta con una regla sin evaluar, "Ver este momento", "Volver a analizar" y texto grande. Sin probar: sentadilla y peso muerto con Vision real, y VoiceOver.
 
 ### ⏳ **PENDIENTE:**
 
 7b. **Captura en vivo con la cámara** (Punto 2, parte 2) — solo se puede probar en un iPhone físico.
-
-8. **Resultado final** (`ResultadoView`) para el usuario final: la pantalla de análisis visual es hoy una herramienta de calibración; falta una versión pensada para el atleta (más simple, con el veredicto y los consejos).
 
 9. **Conectar todo** (Punto 5)
    - Flujo completo: captura → análisis → persistencia → visualización (`ResultadoView`)
@@ -484,7 +490,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 242 tests (15 de XCTest y 227 de Swift Testing): reglas IPF, segmentación, recorte manual, banca por seguimiento (sintética y real), Core Data y migración, servicios de análisis y marcado. Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
+✅ 256 tests: reglas IPF, segmentación, recorte manual, pantalla de resultado, banca por seguimiento (sintética y real), Core Data y migración, servicios de análisis y marcado. Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 
@@ -580,20 +586,20 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 242
+- **Tests escritos:** 256
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation, AVFoundation, PhotosUI, Vision
 
 ---
 
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
-1. `ResultadoView` para el atleta
+1. Revisar los consejos de la pantalla de resultado y probarla en el iPhone
 2. Inicio e historial de intentos (HU-007)
 3. Captura en vivo con la cámara y recorrido completo
 4. Calibración pendiente: banca con videos nuevos (incluida una pausa corta de 0.5 s), peso muerto de costado y sentadilla alta
 
 ---
 
-**Última actualización:** 29 de noviembre de 2026 (recorte manual; build y tests OK)  
+**Última actualización:** 1 de diciembre de 2026 (pantalla de resultado; build y tests OK)  
 **Autor del documento:** Claude (Anthropic) + Alexis Guzmán  
 **Versión:** 1.0

@@ -297,14 +297,6 @@ struct FragmentoEnElVisorTests {
         #expect(modelo.resumen.contains(esperado))
     }
 
-    @Test("El aviso del resultado usa los mismos tiempos que el visor")
-    func resumenDelAviso() {
-        let segmento = SegmentoDeIntento(inicio: 5, fin: 8, tiempoDelExtremo: 6, recorrido: 1, ascensoCompleto: true, repeticionesDetectadas: 1)
-        let resultado = ResultadoDelAnalisis(validacion: ResultadoValidacion(reglas: []), segmento: segmento, duracionDelVideo: 12, rango: 4...10)
-
-        #expect(resultado.resumen.contains("1.0 s a 4.0 s (de 6.0 s recortados)"))
-    }
-
     @Test("El recorte de las poses se recupera con el análisis")
     func rangoDeLasPoses() throws {
         let almacen = AlmacenDePoses(directorio: FileManager.default.temporaryDirectory.appending(path: "RangoPoses-\(UUID().uuidString)"))
