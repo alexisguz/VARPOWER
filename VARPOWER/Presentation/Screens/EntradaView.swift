@@ -6,27 +6,21 @@ struct EntradaView: View {
     var body: some View {
         ZStack {
             AppTheme.background.ignoresSafeArea()
-            VStack(spacing: 24) {
+            VStack(spacing: 16) {
                 Spacer()
-                Image(systemName: "figure.strengthtraining.traditional")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 90, height: 90)
-                    .foregroundColor(AppTheme.accent)
-
-                VStack(spacing: 4) {
-                    Text("Bienvenido a")
-                        .foregroundColor(AppTheme.textPrimary)
-                        .font(.title3)
-                    Text("VARPOWER")
-                        .font(.system(size: 40, weight: .heavy))
-                        .foregroundColor(AppTheme.textPrimary)
-                }
+                Text("Bienvenido a")
+                    .font(.title3)
+                    .foregroundStyle(AppTheme.textSecondary)
+                MarcaVarpower(grande: true)
+                Text("Precisión que levanta tu rendimiento.")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(AppTheme.textSecondary)
                 Spacer()
                 PrimaryButton(title: "Comenzar", action: onComenzar)
-                    .padding(.horizontal, 32)
-                    .padding(.bottom, 40)
+                    .padding(.bottom, 24)
             }
+            .padding(.horizontal, 24)
         }
     }
 }

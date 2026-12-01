@@ -14,4 +14,12 @@ enum AppTheme {
     static let veredictoIncompleto = Color(red: 1.0, green: 0.761, blue: 0.278)
     /// Rojo del botón principal: más oscuro que el acento para que el texto blanco se lea (5,5:1).
     static let botonPrincipal = Color(red: 0.788, green: 0.165, blue: 0.165)
+
+    // Texto y campos. `accent` queda para bordes e iconos grandes (no llega a 4,5:1 como texto):
+    // para escribir en rojo se usa `textoDeAcento` (6,8:1 sobre el fondo, 5,6:1 sobre las tarjetas).
+    static let textoDeAcento = Color(red: 1.0, green: 0.42, blue: 0.42)
+    /// Borde de los campos: 3,5:1 sobre el fondo, el mínimo para elementos que no son texto.
+    static let bordeDeCampo = Color(white: 0.42)
+    /// Texto de ayuda dentro de un campo vacío: 5,6:1 sobre `cardBackground`.
+    static let textoDeAyuda = Color(white: 0.6)
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// El botón principal de una pantalla (uno solo por pantalla): relleno, con letra blanca sobre un rojo que llega a 5,5:1.
 struct PrimaryButton: View {
     let title: String
     let action: () -> Void
@@ -8,12 +9,30 @@ struct PrimaryButton: View {
         Button(action: action) {
             Text(title)
                 .font(.headline)
-                .foregroundColor(AppTheme.textPrimary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(AppTheme.cardBackground)
-                .clipShape(Capsule())
-                .overlay(Capsule().stroke(AppTheme.accent, lineWidth: 1.5))
+                .foregroundStyle(AppTheme.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(AppTheme.botonPrincipal)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+    }
+}
+
+/// Acción secundaria de una pantalla (cancelar, volver, ir a otra pantalla): solo texto, con zona táctil de 44 pt.
+struct SecondaryTextButton: View {
+    let title: String
+    var icono: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let icono { Image(systemName: icono).accessibilityHidden(true) }
+                Text(title)
+            }
+            .font(.body)
+            .foregroundStyle(AppTheme.textoDeAcento)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
     }
 }
