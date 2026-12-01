@@ -6,7 +6,8 @@ struct LoginView: View {
 
     @State private var email = ""
     @State private var password = ""
-    @State private var errorMessage: String?
+    @State private var errorDelCorreo: String?
+    @State private var errorDeLaContraseña: String?
 
     let onLoginExitoso: (Atleta) -> Void
     let onIrARegistro: () -> Void
@@ -14,52 +15,83 @@ struct LoginView: View {
     var body: some View {
         ZStack {
             AppTheme.background.ignoresSafeArea()
-            VStack(spacing: 20) {
-                Spacer().frame(height: 40)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    MarcaVarpower()
+                        .padding(.bottom, 24)
 
-                Text("Inicia Sesión")
-                    .font(.title2.bold())
-                    .foregroundColor(AppTheme.accent)
-                Text("Bienvenido")
-                    .font(.title3.bold())
-                    .foregroundColor(AppTheme.textPrimary)
-                Text("\"Precisión que levanta tu rendimiento.\"")
-                    .font(.footnote)
-                    .foregroundColor(AppTheme.textSecondary)
+                    Text("Iniciá sesión")
+                        .font(.title.bold())
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Precisión que levanta tu rendimiento.")
+                        .font(.subheadline)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .padding(.top, 4)
+                        .padding(.bottom, 24)
 
-                VStack(spacing: 14) {
-                    AppTextField(placeholder: "Usuario o mail", text: $email, keyboard: .emailAddress)
-                    AppTextField(placeholder: "Contraseña", text: $password, isSecure: true)
+                    VStack(spacing: 16) {
+                        AppTextField(
+                            label: "Correo electrónico",
+                            placeholder: "nombre@correo.com",
+                            text: $email,
+                            keyboard: .emailAddress,
+                            contentType: .emailAddress,
+                            error: errorDelCorreo
+                        )
+                        AppTextField(
+                            label: "Contraseña",
+                            placeholder: "Tu contraseña",
+                            text: $password,
+                            isSecure: true,
+                            contentType: .password,
+                            error: errorDeLaContraseña
+                        )
+                    }
                 }
-                .padding(.top, 16)
-
-                if let errorMessage {
-                    Text(errorMessage)
-                        .foregroundColor(.red)
-                        .font(.footnote)
-                        .multilineTextAlignment(.center)
-                }
-
-                PrimaryButton(title: "Iniciar Sesión", action: iniciarSesion)
-
-                Button("¿No tenés una cuenta? Registrate", action: onIrARegistro)
-                    .foregroundColor(AppTheme.accent)
-                    .padding(.top, 8)
-
-                Spacer()
+                .padding(.horizontal, 24)
+                .padding(.top, 24)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 6) {
+                PrimaryButton(title: "Iniciar sesión", action: iniciarSesion)
+                SecondaryTextButton(title: "¿No tenés cuenta? Registrate", action: onIrARegistro)
             }
             .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            .background(AppTheme.background)
         }
     }
 
     private func iniciarSesion() {
-        errorMessage = nil
+        errorDelCorreo = nil
+        errorDeLaContraseña = nil
+        if email.isEmpty { errorDelCorreo = "Completá este campo." }
+        if password.isEmpty { errorDeLaContraseña = "Completá este campo." }
+        guard errorDelCorreo == nil, errorDeLaContraseña == nil else { return }
         let service = AuthService(context: context)
         do {
             let atleta = try service.iniciarSesion(email: email, password: password)
             onLoginExitoso(atleta)
+        } catch let error as AuthError {
+            Self.ubicar(error, correo: &errorDelCorreo, contraseña: &errorDeLaContraseña)
         } catch {
-            errorMessage = error.localizedDescription
+            errorDeLaContraseña = error.localizedDescription
+        }
+    }
+
+    /// No se dice cuál de los dos datos falló: así nadie puede averiguar qué correos tienen cuenta.
+    static func ubicar(_ error: AuthError, correo: inout String?, contraseña: inout String?) {
+        switch error {
+        case .invalidEmail:
+            correo = error.localizedDescription
+        case .userNotFound, .wrongPassword:
+            contraseña = "El correo o la contraseña no coinciden. Revisalos e intentá de nuevo."
+        default:
+            contraseña = error.localizedDescription
         }
     }
 }
