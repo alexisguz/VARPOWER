@@ -40,8 +40,9 @@ struct ImportarVideoView: View {
     @State private var importando = false
     @State private var mensajeDeError: String?
     @State private var analizandoID: UUID?
-    @State private var resultadoDelAnalisis: String?
-    @State private var videoAnalizado: Video?
+    @State private var videoConResultado: Video?
+    /// Elegido en la pantalla de resultado: se abre recién cuando esa pantalla terminó de cerrarse.
+    @State private var reanalisisPendiente: AnalisisPorPreparar?
     @State private var videoParaVer: Video?
     @State private var porPreparar: AnalisisPorPreparar?
 
@@ -95,6 +96,15 @@ struct ImportarVideoView: View {
             AnalisisVisualView(video: video)
                 .environment(\.managedObjectContext, context)
         }
+        .fullScreenCover(item: $videoConResultado, onDismiss: {
+            porPreparar = reanalisisPendiente
+            reanalisisPendiente = nil
+        }) { video in
+            ResultadoView(video: video) { tipo in
+                reanalisisPendiente = AnalisisPorPreparar(video: video, tipo: tipo)
+            }
+            .environment(\.managedObjectContext, context)
+        }
         .fullScreenCover(item: $porPreparar) { pedido in
             PrepararAnalisisView(
                 url: VideoService(context: context).urlDelArchivo(de: pedido.video),
@@ -120,15 +130,6 @@ struct ImportarVideoView: View {
         } message: {
             Text(mensajeDeError ?? "")
         }
-        .alert("Resultado del análisis", isPresented: Binding(
-            get: { resultadoDelAnalisis != nil },
-            set: { if !$0 { resultadoDelAnalisis = nil } }
-        )) {
-            Button("Ver análisis") { videoParaVer = videoAnalizado }
-            Button("Aceptar", role: .cancel) {}
-        } message: {
-            Text(resultadoDelAnalisis ?? "")
-        }
     }
 
     private var listaDeVideos: some View {
@@ -139,30 +140,43 @@ struct ImportarVideoView: View {
                     .listRowBackground(AppTheme.cardBackground)
             }
             ForEach(videos) { video in
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(video.fechaCaptura.formatted(date: .abbreviated, time: .shortened))
-                            .foregroundColor(AppTheme.textPrimary)
-                        Text("\(Self.formatearDuracion(video.duracionSegundos)) · \(video.estaAnalizado ? "Analizado" : "Sin analizar")")
-                            .font(.caption)
-                            .foregroundColor(AppTheme.textSecondary)
-                    }
-                    Spacer()
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(video.fechaCaptura.formatted(date: .abbreviated, time: .shortened))
+                        .foregroundColor(AppTheme.textPrimary)
+                    Text("\(Self.formatearDuracion(video.duracionSegundos)) · \(video.estaAnalizado ? "Analizado" : "Sin analizar")")
+                        .font(.caption)
+                        .foregroundColor(AppTheme.textSecondary)
                     if analizandoID == video.id {
                         ProgressView().tint(AppTheme.accent)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     } else {
-                        if tieneAnalisisGuardado(video) {
-                            Button { videoParaVer = video } label: { Label("Ver", systemImage: "waveform.path.ecg") }
+                        HStack(spacing: 24) {
+                            if video.intento != nil {
+                                Button { videoConResultado = video } label: {
+                                    Label("Ver resultado", systemImage: "list.bullet.clipboard")
+                                        .frame(minHeight: 44)
+                                }
                                 .buttonStyle(.borderless)
-                                .foregroundColor(AppTheme.accent)
-                        }
-                        Menu(video.estaAnalizado ? "Re-analizar" : "Analizar") {
-                            ForEach(TipoLevantamiento.todos, id: \.self) { tipo in
-                                Button(tipo.nombre) { porPreparar = AnalisisPorPreparar(video: video, tipo: tipo) }
+                            } else if tieneAnalisisGuardado(video) {
+                                // Un análisis que no se completó: el visor sirve para ver por qué.
+                                Button { videoParaVer = video } label: {
+                                    Label("Ver", systemImage: "waveform.path.ecg")
+                                        .frame(minHeight: 44)
+                                }
+                                .buttonStyle(.borderless)
                             }
+                            Spacer()
+                            Menu {
+                                ForEach(TipoLevantamiento.todos, id: \.self) { tipo in
+                                    Button(tipo.nombre) { porPreparar = AnalisisPorPreparar(video: video, tipo: tipo) }
+                                }
+                            } label: {
+                                Text(video.estaAnalizado ? "Re-analizar" : "Analizar")
+                                    .frame(minHeight: 44)
+                            }
+                            .disabled(analizandoID != nil)
                         }
                         .foregroundColor(AppTheme.accent)
-                        .disabled(analizandoID != nil)
                     }
                 }
                 .listRowBackground(AppTheme.cardBackground)
@@ -206,9 +220,8 @@ struct ImportarVideoView: View {
         analizandoID = video.id
         defer { analizandoID = nil }
         do {
-            let resultado = try await AnalizarVideoService(context: context).analizar(video, tipo: tipo, rango: rango)
-            videoAnalizado = video
-            resultadoDelAnalisis = "\(tipo.nombre)\n\n\(resultado.resumen)"
+            try await AnalizarVideoService(context: context).analizar(video, tipo: tipo, rango: rango)
+            videoConResultado = video
         } catch {
             mensajeDeError = error.localizedDescription
         }
@@ -218,9 +231,8 @@ struct ImportarVideoView: View {
         analizandoID = video.id
         defer { analizandoID = nil }
         do {
-            let resultado = try await AnalizarVideoService(context: context).analizarBanca(video, marcas: marcas, rango: rango)
-            videoAnalizado = video
-            resultadoDelAnalisis = "\(TipoLevantamiento.pressBanca.nombre)\n\n\(resultado.resumen)"
+            try await AnalizarVideoService(context: context).analizarBanca(video, marcas: marcas, rango: rango)
+            videoConResultado = video
         } catch {
             mensajeDeError = error.localizedDescription
         }

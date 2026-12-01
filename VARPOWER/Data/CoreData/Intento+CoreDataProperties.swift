@@ -23,6 +23,10 @@ extension Intento {
     /// Reglas que no se pudieron medir (rawValue de `ReglaIPF`, separados por comas). nil si se midieron todas.
     @NSManaged public var reglasNoEvaluables: String?
     
+    /// El estado de cada regla y los avisos del análisis, en JSON (ver `DetalleDelResultado`). nil en los análisis
+    /// anteriores a la versión 3 del modelo: de ellos no se sabe qué reglas se cumplieron.
+    @NSManaged public var detalle: String?
+    
     /// Segundo del video donde comienza el intento (para futuras optimizaciones de segmentación).
     @NSManaged public var inicioSegundos: Double
     

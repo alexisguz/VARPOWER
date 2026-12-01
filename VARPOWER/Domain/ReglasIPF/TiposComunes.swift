@@ -64,6 +64,22 @@ enum ViolacionRegla: Equatable {
     case barraSoltada(alturaSobreLaCadera: Double)
 }
 
+extension ViolacionRegla {
+    /// La regla que esta falta incumple. nil para `datosInsuficientes`, que no es una falta.
+    var regla: ReglaIPF? {
+        switch self {
+        case .datosInsuficientes: return nil
+        case .profundidadInsuficiente: return .profundidad
+        case .reboteEnFondo: return .rebote
+        case .gluteosDespegados: return .gluteosEnBanco
+        case .sinPausaEnPecho: return .pausaEnPecho
+        case .descensoEnLaSubida: return .descensoEnLaSubida
+        case .bloqueoIncompleto: return .bloqueoDeRodillas
+        case .barraSoltada: return .controlDeLaBarra
+        }
+    }
+}
+
 /// Situaciones que la app no puede juzgar sola: no anulan el intento, pero piden que una persona lo revise.
 enum AdvertenciaRegla: Equatable {
     /// Peso muerto: al final del tramo las muñecas no volvieron a la altura que tenían con la barra en la plataforma.

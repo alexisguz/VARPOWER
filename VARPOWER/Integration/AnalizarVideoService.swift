@@ -183,7 +183,9 @@ struct AnalizarVideoService {
                 video: video,
                 tipo: tipo,
                 inicioSegundos: segmento.inicio,
-                finSegundos: segmento.fin
+                finSegundos: segmento.fin,
+                repeticionesDetectadas: segmento.repeticionesDetectadas,
+                ascensoCompleto: segmento.ascensoCompleto
             )
         } catch {
             context.rollback()

@@ -372,20 +372,6 @@ struct RecorteAutomaticoEnElAnalisisTests {
         #expect(resultado.validacion.esValido, "Violaciones inesperadas: \(resultado.validacion.violaciones)")
         #expect(resultado.segmento.inicio >= 11.5)
     }
-
-    @Test("El resumen informa el tramo analizado y avisa de varias repeticiones")
-    func resumenConTramo() throws {
-        let segmento = SegmentoDeIntento(inicio: 3.0, fin: 6.2, tiempoDelExtremo: 4.5, recorrido: 1, ascensoCompleto: true, repeticionesDetectadas: 3)
-        let resultado = ResultadoDelAnalisis(
-            validacion: .conFaltas([]),
-            segmento: segmento,
-            duracionDelVideo: 10
-        )
-
-        #expect(resultado.resumen.contains("3.0 s a 6.2 s"))
-        #expect(resultado.resumen.contains("de 10.0 s"))
-        #expect(resultado.resumen.contains("3 repeticiones"))
-    }
 }
 
 @Suite("Descripción de violaciones")
