@@ -36,7 +36,7 @@ struct MarcarBancaView: View {
         ZStack {
             AppTheme.background.ignoresSafeArea()
             VStack(spacing: 12) {
-                encabezado
+                EncabezadoDePantalla(titulo: "Marcar press de banca", accion: "Cancelar") { dismiss() }
                 instrucciones
                 imagen
                 // Las dos zonas de abajo ocupan SIEMPRE el mismo lugar (se ocultan, no se quitan): si cambiaran de
@@ -46,7 +46,7 @@ struct MarcarBancaView: View {
                     .disabled(marcado.empezado)
                 botones
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 24)
             .padding(.vertical, 8)
         }
         .task(id: tiempo) { await cargarCuadro() }
@@ -54,36 +54,32 @@ struct MarcarBancaView: View {
 
     // MARK: - Partes
 
-    private var encabezado: some View {
-        HStack {
-            Text("Marcar press de banca")
-                .font(.title3.bold())
-                .foregroundColor(AppTheme.accent)
-            Spacer()
-            Button("Cancelar") { dismiss() }
-                .foregroundColor(AppTheme.accent)
-        }
-    }
-
     private var instrucciones: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let paso = marcado.paso {
-                Text("\(paso.rawValue + 1) de \(PasoDeMarcado.allCases.count) · \(paso.titulo)")
-                    .font(.headline)
-                    .foregroundColor(AppTheme.textPrimary)
+                HStack(spacing: 8) {
+                    // El color del recuadro va con su nombre: no hay que distinguirlo solo por el color.
+                    RoundedRectangle(cornerRadius: 3)
+                        .strokeBorder(Self.color(paso), lineWidth: 3)
+                        .frame(width: 20, height: 14)
+                        .accessibilityHidden(true)
+                    Text("\(paso.rawValue + 1) de \(PasoDeMarcado.allCases.count) · \(paso.titulo)")
+                        .font(.headline)
+                        .foregroundStyle(AppTheme.textPrimary)
+                }
                 Text(paso.instrucciones)
-                    .font(.footnote)
-                    .foregroundColor(AppTheme.textSecondary)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.textSecondary)
             } else {
                 Text("Listo para analizar")
                     .font(.headline)
-                    .foregroundColor(AppTheme.textPrimary)
+                    .foregroundStyle(AppTheme.textPrimary)
                 Text("Revisá que cada recuadro esté en su lugar. Si no, tocá Volver a marcar.")
-                    .font(.footnote)
-                    .foregroundColor(AppTheme.textSecondary)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.textSecondary)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
     }
 
     private var imagen: some View {
@@ -97,7 +93,7 @@ struct MarcarBancaView: View {
                         .position(x: video.midX, y: video.midY)
                 } else if noSePudoLeer {
                     Text("No se pudo leer ese cuadro del video.")
-                        .foregroundColor(AppTheme.textSecondary)
+                        .foregroundStyle(AppTheme.textSecondary)
                 } else {
                     ProgressView().tint(AppTheme.accent)
                 }
@@ -131,15 +127,17 @@ struct MarcarBancaView: View {
     private var selectorDeCuadro: some View {
         VStack(spacing: 2) {
             Text("Primero elegí un momento anterior a la bajada, con la barra arriba y la cadera apoyada.")
-                .font(.caption)
-                .foregroundColor(AppTheme.textSecondary)
+                .font(.subheadline)
+                .foregroundStyle(AppTheme.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack {
                 Slider(value: $tiempo, in: tiemposParaMarcar)
                     .tint(AppTheme.accent)
+                    .accessibilityLabel("Momento del video")
+                    .accessibilityValue(String(format: "%.1f segundos", tiempo))
                 Text(String(format: "%.1f s", tiempo))
-                    .font(.caption.monospacedDigit())
-                    .foregroundColor(AppTheme.textPrimary)
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(AppTheme.textPrimary)
             }
         }
     }
@@ -155,15 +153,14 @@ struct MarcarBancaView: View {
             .disabled(!marcado.terminado)
             HStack {
                 if marcado.empezado {
-                    Button("Volver a marcar") { marcado.reiniciar() }
+                    SecondaryTextButton(title: "Volver a marcar") { marcado.reiniciar() }
                 }
                 Spacer()
                 if marcado.paso?.sePuedeOmitir == true {
-                    Button("No se ve (omitir)") { marcado.omitir() }
+                    SecondaryTextButton(title: "No se ve (omitir)") { marcado.omitir() }
                 }
             }
-            .foregroundColor(AppTheme.accent)
-            .frame(minHeight: 30)
+            .frame(minHeight: 44)
         }
     }
 

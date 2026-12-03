@@ -24,7 +24,7 @@ struct AnalisisVisualView: View {
         ZStack {
             AppTheme.background.ignoresSafeArea()
             VStack(spacing: 12) {
-                encabezado
+                EncabezadoDePantalla(titulo: "Análisis visual", accion: "Cerrar") { dismiss() }
                 if let reproductor, let modeloDeBanca {
                     contenido(reproductor: reproductor, grafico: modeloDeBanca, resumen: modeloDeBanca.resumen) {
                         VideoConMarcas(reproductor: reproductor, modelo: modeloDeBanca)
@@ -45,7 +45,7 @@ struct AnalisisVisualView: View {
                     Spacer()
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 24)
             .padding(.top, 8)
         }
         .task { cargar() }
@@ -54,17 +54,6 @@ struct AnalisisVisualView: View {
     }
 
     // MARK: - Partes
-
-    private var encabezado: some View {
-        HStack {
-            Text("Análisis visual")
-                .font(.title3.bold())
-                .foregroundColor(AppTheme.accent)
-            Spacer()
-            Button("Cerrar") { dismiss() }
-                .foregroundColor(AppTheme.accent)
-        }
-    }
 
     private func contenido(
         reproductor: ReproductorDeAnalisis,
@@ -88,11 +77,11 @@ struct AnalisisVisualView: View {
 
             ScrollView {
                 Text(resumen)
-                    .font(.footnote)
-                    .foregroundColor(AppTheme.textPrimary)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 110)
+            .frame(maxHeight: 120)
         }
     }
 
@@ -106,7 +95,10 @@ struct AnalisisVisualView: View {
 
     private func controles(reproductor: ReproductorDeAnalisis) -> some View {
         HStack(spacing: 22) {
-            Button { reproductor.avanzarCuadros(-1) } label: { Image(systemName: "backward.frame.fill") }
+            Button { reproductor.avanzarCuadros(-1) } label: {
+                Image(systemName: "backward.frame.fill").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Cuadro anterior")
             Button { reproductor.reproducirOPausar() } label: {
                 Image(systemName: reproductor.estaReproduciendo ? "pause.fill" : "play.fill")
                     .font(.title2)
@@ -114,7 +106,11 @@ struct AnalisisVisualView: View {
                     .background(AppTheme.cardBackground)
                     .clipShape(Circle())
             }
-            Button { reproductor.avanzarCuadros(1) } label: { Image(systemName: "forward.frame.fill") }
+            .accessibilityLabel(reproductor.estaReproduciendo ? "Pausar" : "Reproducir")
+            Button { reproductor.avanzarCuadros(1) } label: {
+                Image(systemName: "forward.frame.fill").frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Cuadro siguiente")
 
             Menu {
                 ForEach([Float(0.25), 0.5, 1], id: \.self) { velocidad in
@@ -123,13 +119,14 @@ struct AnalisisVisualView: View {
             } label: {
                 Text(Self.rotulo(reproductor.velocidad))
                     .font(.subheadline.monospacedDigit())
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
                     .background(AppTheme.cardBackground)
                     .clipShape(Capsule())
             }
+            .accessibilityLabel("Velocidad: \(Self.rotulo(reproductor.velocidad))")
         }
-        .foregroundColor(AppTheme.textPrimary)
+        .foregroundStyle(AppTheme.textPrimary)
     }
 
     private var sinAnalisis: some View {
@@ -137,10 +134,10 @@ struct AnalisisVisualView: View {
             Spacer()
             Text("Este video todavía no tiene un análisis guardado.")
                 .font(.headline)
-                .foregroundColor(AppTheme.textPrimary)
+                .foregroundStyle(AppTheme.textPrimary)
             Text("Volvé a la lista, tocá Analizar y elegí el levantamiento. Después vas a poder verlo acá.")
                 .multilineTextAlignment(.center)
-                .foregroundColor(AppTheme.textSecondary)
+                .foregroundStyle(AppTheme.textSecondary)
             Spacer()
         }
         .padding(.horizontal, 24)

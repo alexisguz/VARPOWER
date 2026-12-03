@@ -243,6 +243,8 @@ VARPOWER/                              # Raíz del repo
    - Piezas: `ControlDeCaptura` (listo/grabando, puro, con tests), `CamaraDeCaptura` (AVCaptureSession + AVCaptureMovieFileOutput), `ModeloDeCaptura`, `VistaPreviaDeCamara`. Info.plist: `NSCameraUsageDescription` y `NSMicrophoneUsageDescription`.
    - **Sin verificar en iPhone todavía**: el simulador no tiene cámara (solo se probó la pantalla "sin cámara").
 
+18. **Rediseño de Recortar, Marcar banca y Visor de análisis** — mismo sistema de diseño que las pantallas de acceso e Inicio: encabezado compartido (`EncabezadoDePantalla`: título blanco + botón de salida de 44 pt, en lugar de títulos y botones en rojo `accent`, que no llegaban a 4,5:1), letras más grandes (adiós `caption`/`footnote` en lo importante), todos los botones de al menos 44 pt, rótulos de VoiceOver en los controles del visor y en el selector de momento, las manijas del recorte se ajustan con VoiceOver (de a 0,5 s) y el paso de marcado muestra el color del recuadro junto a su nombre.
+
 ### ⏳ **PENDIENTE:**
 
 7b. **Captura en vivo con la cámara** (Punto 2, parte 2) — solo se puede probar en un iPhone físico.
