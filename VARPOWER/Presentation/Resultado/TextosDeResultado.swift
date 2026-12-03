@@ -2,18 +2,20 @@ import Foundation
 
 /// Los textos de la pantalla de resultado.
 ///
-/// OJO: los consejos son un BORRADOR pendiente de que lo revisen el autor o su entrenador. No salen del reglamento.
+/// Los consejos fueron revisados por el autor. Se basan en las reglas técnicas de la IPF, pero no son su texto literal.
+/// El "al menos un segundo" de la pausa en el pecho NO es del reglamento (ahí manda la orden del juez): es el límite que
+/// usa la app para medirla.
 extension ReglaIPF {
     /// Qué hacer en el próximo intento cuando no se cumplió la regla.
     var consejo: String {
         switch self {
-        case .profundidad: return "Bajá hasta que la cadera quede por debajo de la rodilla."
-        case .rebote: return "Desde el punto más bajo subí sin volver a bajar para tomar impulso."
+        case .profundidad: return "Bajá hasta que el pliegue de la cadera quede por debajo de la parte superior de la rodilla."
+        case .rebote: return "Controlá el fondo y subí en un solo movimiento continuo, sin rebotar ni volver a bajar durante la subida."
         case .bloqueoDeRodillas: return "Terminá el levantamiento con las rodillas totalmente extendidas."
-        case .controlDeLaBarra: return "Acompañá la barra con las dos manos hasta apoyarla en la plataforma."
-        case .pausaEnPecho: return "Dejá la barra quieta sobre el pecho al menos un segundo antes de empujar."
+        case .controlDeLaBarra: return "No sueltes la barra: bajala con control, con las dos manos, hasta apoyarla en la plataforma."
+        case .pausaEnPecho: return "Dejá la barra quieta sobre el pecho y esperá la orden del juez antes de empujar. En la app, mantenela quieta al menos un segundo."
         case .descensoEnLaSubida: return "Empujá sin que ninguno de los dos lados de la barra vuelva a bajar."
-        case .gluteosEnBanco: return "Mantené los glúteos apoyados en el banco hasta terminar el empuje."
+        case .gluteosEnBanco: return "Mantené cabeza, hombros y glúteos apoyados en el banco hasta terminar el empuje."
         }
     }
 
