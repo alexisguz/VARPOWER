@@ -195,3 +195,12 @@ struct MigracionDelPesoTests {
         #expect(videos.first?["pesoKg"] == nil)
     }
 }
+
+@Suite("Texto editable del peso")
+struct TextoEditableDelPesoTests {
+    @Test("El número se muestra sin la unidad, con coma decimal", arguments: [(80.0, "80"), (62.5, "62,5"), (100.25, "100,25")])
+    func textoEditable(kilos: Double, esperado: String) {
+        #expect(PesoDelLevantamiento.textoEditable(kilos) == esperado)
+        #expect(PesoDelLevantamiento.interpretar(esperado) == kilos)
+    }
+}
