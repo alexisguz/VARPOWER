@@ -20,8 +20,8 @@ struct VideoSeleccionado: Transferable {
     }
 }
 
-/// El video elegido de la galería, a la espera de que el atleta cargue los datos del levantamiento.
-struct ElegidoDeLaGaleria: Identifiable {
+/// El video elegido de la galería o recién grabado, a la espera de que el atleta cargue los datos del levantamiento.
+struct ElegidoParaAnalizar: Identifiable {
     let id = UUID()
     let url: URL
 }

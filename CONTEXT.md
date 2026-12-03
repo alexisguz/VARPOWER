@@ -238,7 +238,10 @@ VARPOWER/                              # Raíz del repo
 16. **Inicio con historial** (`InicioView`) — reemplaza al placeholder y a la antigua pantalla de importar: resumen (intentos, válidos, nulos), filtros por levantamiento, lista de videos con su veredicto y los kilos, y el botón **Analizar un video**, que abre directo el selector de la galería. Recorrido: galería → datos del levantamiento (kilos y levantamiento, `DatosDelLevantamientoView`) → recorte (y marcado en banca) → análisis → resultado.
    - **Modelo de datos versión 4** (`VARPOWER 4.xcdatamodel`): atributo opcional `Video.pesoKg` (kilos intentados; `pesoEnKilos` como `Double?`). Migración automática, con test. Los videos anteriores no tienen peso.
    - `ModeloDeInicio` / `FilaDelHistorial` / `PesoDelLevantamiento` (sin SwiftUI, con tests). Eliminar un video: deslizar, mantener apretado o la acción de VoiceOver, siempre con confirmación.
-   - **Pendiente:** el botón **Grabar video** (hasta que exista la captura con la cámara) y editar el peso de un video ya importado.
+   - **Pendiente:** editar el peso de un video ya importado.
+17. **Captura en vivo con la cámara** — Inicio tiene **Grabar video** (principal) y **Elegir de la galería** (secundario). `CapturaView` abre la cámara trasera (1080p, 30 fps, vertical, con audio, sin límite de duración), con una guía rectangular punteada, cronómetro, selector de lente (0,5×/1×/3×, según el iPhone) y botón para voltear a la cámara frontal. Sin cuenta regresiva. Sin permiso o sin cámara muestra una pantalla explicativa (Abrir Ajustes / galería). Cerrar a mitad de una grabación la descarta. Luego sigue el mismo recorrido: datos del levantamiento → recorte → análisis → resultado.
+   - Piezas: `ControlDeCaptura` (listo/grabando, puro, con tests), `CamaraDeCaptura` (AVCaptureSession + AVCaptureMovieFileOutput), `ModeloDeCaptura`, `VistaPreviaDeCamara`. Info.plist: `NSCameraUsageDescription` y `NSMicrophoneUsageDescription`.
+   - **Sin verificar en iPhone todavía**: el simulador no tiene cámara (solo se probó la pantalla "sin cámara").
 
 ### ⏳ **PENDIENTE:**
 
@@ -496,7 +499,7 @@ let violaciones: [ViolacionRegla] = ViolacionMapper.violacionesDeDominio(intento
 
 ### **Tests:**
 
-✅ 256 tests: reglas IPF, segmentación, recorte manual, pantalla de resultado, banca por seguimiento (sintética y real), Core Data y migración, servicios de análisis y marcado. Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
+✅ 258 tests: reglas IPF, segmentación, recorte manual, pantalla de resultado, banca por seguimiento (sintética y real), Core Data y migración, servicios de análisis y marcado. Los de Core Data corren en el hilo principal y en serie (`@MainActor`, `.serialized`).
 
 **Nota:** `AnalisisService.intentosConProfundidadInsuficiente` consulta la subclase `ViolacionProfundidadInsuficiente` directamente (`@type` no es válido en predicados de Core Data).
 

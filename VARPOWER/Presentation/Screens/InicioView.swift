@@ -14,11 +14,14 @@ struct InicioView: View {
     @FetchRequest private var videos: FetchedResults<Video>
     @State private var filtro: TipoLevantamiento?
 
-    // Elegir y cargar el video
+    // Grabar, o elegir y cargar el video
+    @State private var mostrandoLaCamara = false
+    @State private var grabadoPendiente: URL?
+    @State private var abrirLaGaleriaAlCerrar = false
     @State private var eligiendo = false
     @State private var seleccion: PhotosPickerItem?
     @State private var preparandoVideo = false
-    @State private var elegido: ElegidoDeLaGaleria?
+    @State private var elegido: ElegidoParaAnalizar?
     @State private var temporalSinUsar: URL?
     @State private var importando = false
 
@@ -54,7 +57,10 @@ struct InicioView: View {
             contenido
         }
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: "Analizar un video") { eligiendo = true }
+            VStack(spacing: 8) {
+                PrimaryButton(title: "Grabar video", icono: "camera") { mostrandoLaCamara = true }
+                SecondaryButton(title: "Elegir de la galería", icono: "photo") { eligiendo = true }
+            }
                 .padding(.horizontal, 24)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
@@ -64,6 +70,19 @@ struct InicioView: View {
             if preparandoVideo || analizandoID != nil {
                 bloqueoMientrasTrabaja
             }
+        }
+        .fullScreenCover(isPresented: $mostrandoLaCamara, onDismiss: alCerrarLaCamara) {
+            CapturaView(
+                alGrabar: { archivo in
+                    grabadoPendiente = archivo
+                    mostrandoLaCamara = false
+                },
+                alElegirDeLaGaleria: {
+                    abrirLaGaleriaAlCerrar = true
+                    mostrandoLaCamara = false
+                },
+                alCerrar: { mostrandoLaCamara = false }
+            )
         }
         .photosPicker(isPresented: $eligiendo, selection: $seleccion, matching: .videos)
         .onChange(of: seleccion) { _, nuevo in
@@ -257,7 +276,7 @@ struct InicioView: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(AppTheme.textPrimary)
                 .multilineTextAlignment(.center)
-            Text("Elegí un video de la galería y te mostramos qué reglas cumplís y cuáles no.")
+            Text("Grabá un levantamiento o elegí un video de la galería, y te mostramos qué reglas cumplís y cuáles no.")
                 .font(.subheadline)
                 .foregroundStyle(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
@@ -313,7 +332,7 @@ struct InicioView: View {
                 return
             }
             temporalSinUsar = cargado.url
-            elegido = ElegidoDeLaGaleria(url: cargado.url)
+            elegido = ElegidoParaAnalizar(url: cargado.url)
         } catch {
             mensajeDeError = error.localizedDescription
         }
@@ -330,6 +349,18 @@ struct InicioView: View {
             elegido = nil
         } catch {
             mensajeDeError = error.localizedDescription
+        }
+    }
+
+    /// Lo grabado (o la galería, si se pidió desde la pantalla de la cámara) se abre recién cuando la cámara terminó de cerrarse.
+    private func alCerrarLaCamara() {
+        if let archivo = grabadoPendiente {
+            grabadoPendiente = nil
+            temporalSinUsar = archivo
+            elegido = ElegidoParaAnalizar(url: archivo)
+        } else if abrirLaGaleriaAlCerrar {
+            abrirLaGaleriaAlCerrar = false
+            eligiendo = true
         }
     }
 
