@@ -106,6 +106,17 @@ struct VideoServiceTests {
         #expect(sinPeso.pesoEnKilos == nil)
     }
 
+    @Test("Corregir el peso de un video guardado: lo cambia y también sirve si no tenía peso")
+    func actualizarElPeso() async throws {
+        let video = try await servicio(duracion: 8).importarVideo(desde: archivoFalso(nombre: "a.mov"), de: atleta, pesoKg: 80)
+        let sinPeso = try await servicio(duracion: 8).importarVideo(desde: archivoFalso(nombre: "b.mov"), de: atleta)
+        try servicio(duracion: 8).actualizarPeso(de: video, a: 82.5)
+        try servicio(duracion: 8).actualizarPeso(de: sinPeso, a: 100)
+        #expect(video.pesoEnKilos == 82.5)
+        #expect(sinPeso.pesoEnKilos == 100)
+        #expect(!context.hasChanges)
+    }
+
     @Test("Importar con mover quita el archivo de origen")
     func importarMoviendo() async throws {
         let origen = try archivoFalso()

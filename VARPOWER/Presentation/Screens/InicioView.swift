@@ -38,6 +38,7 @@ struct InicioView: View {
     // Acciones sobre un video de la lista
     @State private var videoSinAnalizar: Video?
     @State private var videoPorEliminar: Video?
+    @State private var videoParaEditarElPeso: Video?
     @State private var mensajeDeError: String?
 
     init(atleta: Atleta, onCerrarSesion: @escaping () -> Void) {
@@ -119,6 +120,17 @@ struct InicioView: View {
                 reanalisisPendiente = AnalisisPorPreparar(video: video, tipo: tipo)
             }
             .environment(\.managedObjectContext, context)
+        }
+        .sheet(item: $videoParaEditarElPeso) { video in
+            EditarPesoView(
+                pesoActual: video.pesoEnKilos,
+                onGuardar: { peso in
+                    guardarPeso(peso, de: video)
+                    videoParaEditarElPeso = nil
+                },
+                onCancelar: { videoParaEditarElPeso = nil }
+            )
+            .presentationDetents([.medium])
         }
         .confirmationDialog("¿Qué levantamiento es?", isPresented: Binding(
             get: { videoSinAnalizar != nil },
@@ -311,10 +323,14 @@ struct InicioView: View {
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing) {
             Button("Eliminar", systemImage: "trash", role: .destructive) { videoPorEliminar = video }
+            Button("Editar peso", systemImage: "scalemass") { videoParaEditarElPeso = video }
+                .tint(AppTheme.botonPrincipal)
         }
         .contextMenu {
+            Button("Editar peso", systemImage: "scalemass") { videoParaEditarElPeso = video }
             Button("Eliminar", systemImage: "trash", role: .destructive) { videoPorEliminar = video }
         }
+        .accessibilityAction(named: "Editar peso") { videoParaEditarElPeso = video }
         .accessibilityAction(named: "Eliminar") { videoPorEliminar = video }
     }
 
@@ -391,6 +407,14 @@ struct InicioView: View {
         do {
             try await AnalizarVideoService(context: context).analizarBanca(video, marcas: marcas, rango: rango)
             videoConResultado = video
+        } catch {
+            mensajeDeError = error.localizedDescription
+        }
+    }
+
+    private func guardarPeso(_ peso: Double, de video: Video) {
+        do {
+            try VideoService(context: context).actualizarPeso(de: video, a: peso)
         } catch {
             mensajeDeError = error.localizedDescription
         }

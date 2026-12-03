@@ -153,6 +153,18 @@ struct VideoService {
         directorio.appending(path: video.urlLocal)
     }
 
+    /// Corrige los kilos de un video ya guardado. Si no se puede guardar, el video conserva el peso anterior.
+    func actualizarPeso(de video: Video, a pesoKg: Double) throws {
+        let anterior = video.pesoEnKilos
+        video.pesoEnKilos = pesoKg
+        do {
+            try context.save()
+        } catch {
+            video.pesoEnKilos = anterior
+            throw error
+        }
+    }
+
     /// Borra el archivo del disco, los archivos asociados (como las posiciones guardadas `<id>.poses.json`)
     /// y el registro (con su intento y violaciones, en cascada).
     func eliminarVideo(_ video: Video) throws {

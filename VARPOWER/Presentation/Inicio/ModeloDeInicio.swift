@@ -76,6 +76,11 @@ nonisolated enum PesoDelLevantamiento {
         return (valor * 100).rounded() / 100
     }
 
+    /// El número solo, como se escribe en el campo: "80" o "62,5".
+    static func textoEditable(_ kilos: Double) -> String {
+        texto(kilos).replacingOccurrences(of: " kg", with: "")
+    }
+
     static func texto(_ kilos: Double) -> String {
         let redondeado = (kilos * 100).rounded() / 100
         let cadena = redondeado == redondeado.rounded() ? String(Int(redondeado)) : String(redondeado)
