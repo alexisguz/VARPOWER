@@ -234,6 +234,12 @@ VARPOWER/                              # Raíz del repo
    - **Los consejos (`TextosDeResultado.swift`) son un borrador pendiente de revisión** por el autor o su entrenador.
    - Verificado en el simulador: base anterior migrada, análisis sin detalle, banca nulo por pausa corta con una regla sin evaluar, "Ver este momento", "Volver a analizar" y texto grande. Sin probar: sentadilla y peso muerto con Vision real, y VoiceOver.
 
+15. **Sistema de diseño y pantallas de acceso** (PR #15) — la skill `ui-ux-pro-max` aplicada a Entrada, Inicio de sesión y Registro. Componentes compartidos: `PrimaryButton` (relleno), `SecondaryTextButton` (44 pt), `AppTextField` (etiqueta visible, error con ícono, ojo para la contraseña), `MarcaVarpower`. Tres rojos con rol propio en `AppTheme`: `accent` (bordes), `textoDeAcento` (texto, ≥ 4,5:1) y `botonPrincipal` (relleno con letra blanca). Credenciales incorrectas: mensaje único (no revela si el correo existe).
+16. **Inicio con historial** (`InicioView`) — reemplaza al placeholder y a la antigua pantalla de importar: resumen (intentos, válidos, nulos), filtros por levantamiento, lista de videos con su veredicto y los kilos, y el botón **Analizar un video**, que abre directo el selector de la galería. Recorrido: galería → datos del levantamiento (kilos y levantamiento, `DatosDelLevantamientoView`) → recorte (y marcado en banca) → análisis → resultado.
+   - **Modelo de datos versión 4** (`VARPOWER 4.xcdatamodel`): atributo opcional `Video.pesoKg` (kilos intentados; `pesoEnKilos` como `Double?`). Migración automática, con test. Los videos anteriores no tienen peso.
+   - `ModeloDeInicio` / `FilaDelHistorial` / `PesoDelLevantamiento` (sin SwiftUI, con tests). Eliminar un video: deslizar, mantener apretado o la acción de VoiceOver, siempre con confirmación.
+   - **Pendiente:** el botón **Grabar video** (hasta que exista la captura con la cámara) y editar el peso de un video ya importado.
+
 ### ⏳ **PENDIENTE:**
 
 7b. **Captura en vivo con la cámara** (Punto 2, parte 2) — solo se puede probar en un iPhone físico.
@@ -586,7 +592,7 @@ git checkout -b feature/integracion-vision
 - **Líneas de código (aprox):** ~1500
 - **Entidades Core Data:** 10 (1 abstracta + 9 concretas)
 - **Reglas IPF implementadas:** 6
-- **Tests escritos:** 256
+- **Tests escritos:** 256 + 2 (acceso) + 12 (inicio)
 - **Frameworks de iOS usados:** SwiftUI, Core Data, Foundation, AVFoundation, PhotosUI, Vision
 
 ---
@@ -594,12 +600,12 @@ git checkout -b feature/integracion-vision
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
 1. Revisar los consejos de la pantalla de resultado y probarla en el iPhone
-2. Inicio e historial de intentos (HU-007)
-3. Captura en vivo con la cámara y recorrido completo
+2. Captura en vivo con la cámara (y el botón Grabar video en el inicio)
+3. Rediseño (skill `ui-ux-pro-max`) de Recortar, Marcar banca y Visor de análisis
 4. Calibración pendiente: banca con videos nuevos (incluida una pausa corta de 0.5 s), peso muerto de costado y sentadilla alta
 
 ---
 
-**Última actualización:** 1 de diciembre de 2026 (pantalla de resultado; build y tests OK)  
+**Última actualización:** 1 de diciembre de 2026 (inicio con historial y kilos; build y tests OK)  
 **Autor del documento:** Claude (Anthropic) + Alexis Guzmán  
 **Versión:** 1.0
