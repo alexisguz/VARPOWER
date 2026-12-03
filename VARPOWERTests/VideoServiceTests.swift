@@ -98,6 +98,14 @@ struct VideoServiceTests {
         #expect(try context.count(for: Video.fetchRequest()) == 1)
     }
 
+    @Test("El peso que se intentó levantar queda guardado en el video; sin dato queda vacío")
+    func importarGuardaElPeso() async throws {
+        let conPeso = try await servicio(duracion: 8).importarVideo(desde: archivoFalso(nombre: "con.mov"), de: atleta, pesoKg: 62.5)
+        let sinPeso = try await servicio(duracion: 8).importarVideo(desde: archivoFalso(nombre: "sin.mov"), de: atleta)
+        #expect(conPeso.pesoEnKilos == 62.5)
+        #expect(sinPeso.pesoEnKilos == nil)
+    }
+
     @Test("Importar con mover quita el archivo de origen")
     func importarMoviendo() async throws {
         let origen = try archivoFalso()

@@ -89,7 +89,7 @@ struct VideoService {
     ///   - moverArchivo: `true` si `origen` es un archivo temporal propio, que se mueve en vez de
     ///     copiarse (evita duplicar videos grandes en disco). `false` copia y deja el original.
     @discardableResult
-    func importarVideo(desde origen: URL, de atleta: Atleta, moverArchivo: Bool = false) async throws -> Video {
+    func importarVideo(desde origen: URL, de atleta: Atleta, pesoKg: Double? = nil, moverArchivo: Bool = false) async throws -> Video {
         guard FileManager.default.fileExists(atPath: origen.path) else {
             throw VideoError.archivoNoEncontrado
         }
@@ -114,6 +114,7 @@ struct VideoService {
         video.urlLocal = nombre
         video.duracionSegundos = duracion
         video.estaAnalizado = false
+        video.pesoEnKilos = pesoKg
         video.atleta = atleta
 
         do {

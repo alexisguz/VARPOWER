@@ -24,6 +24,9 @@ extension Video {
     /// Indica si el video ya fue analizado por el motor de reglas.
     @NSManaged public var estaAnalizado: Bool
 
+    /// Kilos que el atleta intentó levantar. nil en los videos importados antes de que se pidiera el dato.
+    @NSManaged public var pesoKg: NSNumber?
+
     // MARK: - Relaciones
     
     /// Atleta dueño de este video (N-a-1).
@@ -35,5 +38,10 @@ extension Video {
 }
 
 extension Video: Identifiable {
+
+    var pesoEnKilos: Double? {
+        get { pesoKg?.doubleValue }
+        set { pesoKg = newValue.map { NSNumber(value: $0) } }
+    }
 
 }
