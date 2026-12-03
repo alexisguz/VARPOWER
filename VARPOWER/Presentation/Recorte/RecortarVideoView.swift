@@ -31,10 +31,13 @@ struct RecortarVideoView: View {
         ZStack {
             AppTheme.background.ignoresSafeArea()
             VStack(spacing: 14) {
-                encabezado
+                EncabezadoDePantalla(titulo: titulo, accion: "Cancelar") {
+                    reproductor?.detener()
+                    onCancelar()
+                }
                 Text("Mové los extremos para dejar solo el levantamiento. Dejá al menos un segundo antes de empezar y otro después de terminar.")
-                    .font(.footnote)
-                    .foregroundColor(AppTheme.textSecondary)
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let reproductor {
                     CapaDeVideo(player: reproductor.player)
@@ -50,7 +53,7 @@ struct RecortarVideoView: View {
                     onContinuar(seleccion.rango)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 24)
             .padding(.vertical, 8)
         }
         .onAppear {
@@ -70,20 +73,6 @@ struct RecortarVideoView: View {
 
     // MARK: - Partes
 
-    private var encabezado: some View {
-        HStack {
-            Text(titulo)
-                .font(.title3.bold())
-                .foregroundColor(AppTheme.accent)
-            Spacer()
-            Button("Cancelar") {
-                reproductor?.detener()
-                onCancelar()
-            }
-            .foregroundColor(AppTheme.accent)
-        }
-    }
-
     private func controles(_ reproductor: ReproductorDeAnalisis) -> some View {
         HStack {
             Button {
@@ -91,17 +80,18 @@ struct RecortarVideoView: View {
             } label: {
                 Label(reproductor.estaReproduciendo ? "Pausar" : "Ver el tramo",
                       systemImage: reproductor.estaReproduciendo ? "pause.fill" : "play.fill")
+                    .frame(minHeight: 44)
             }
             Spacer()
             Button("Usar todo el video") {
                 seleccion.usarElVideoEntero()
                 reproductor.ir(a: 0)
             }
+            .frame(minHeight: 44)
             .disabled(seleccion.esElVideoEntero)
-            .opacity(seleccion.esElVideoEntero ? 0.4 : 1)
         }
-        .font(.subheadline)
-        .foregroundColor(AppTheme.accent)
+        .font(.body)
+        .foregroundStyle(AppTheme.textoDeAcento)
     }
 
     private func barra(_ reproductor: ReproductorDeAnalisis) -> some View {
@@ -119,15 +109,17 @@ struct RecortarVideoView: View {
                     .frame(width: ancho, height: 8)
                     .offset(x: margen)
                 Rectangle()
-                    .fill(AppTheme.accent.opacity(0.55))
+                    .fill(AppTheme.accent.opacity(0.7))
                     .frame(width: max(hasta - desde, 0), height: 8)
                     .offset(x: desde)
                 Rectangle()
                     .fill(AppTheme.textPrimary)
                     .frame(width: 2, height: 22)
                     .offset(x: cursor - 1)
-                manija("chevron.compact.left").offset(x: desde - margen)
-                manija("chevron.compact.right").offset(x: hasta - margen)
+                manija("chevron.compact.left", nombre: "Inicio del tramo", valor: seleccion.inicio, manija: .inicio, reproductor: reproductor)
+                    .offset(x: desde - margen)
+                manija("chevron.compact.right", nombre: "Final del tramo", valor: seleccion.fin, manija: .fin, reproductor: reproductor)
+                    .offset(x: hasta - margen)
             }
             // El área que responde al dedo tiene que ocupar todo el ancho: `offset` no agranda el ZStack, y sin
             // esto la manija derecha quedaría dibujada fuera de ella.
@@ -151,11 +143,20 @@ struct RecortarVideoView: View {
         .frame(height: 52)
     }
 
-    private func manija(_ icono: String) -> some View {
+    /// Para VoiceOver la manija se ajusta de a medio segundo (deslizar hacia arriba o abajo con un dedo).
+    private func manija(_ icono: String, nombre: String, valor: TimeInterval, manija: SeleccionDeRecorte.Manija, reproductor: ReproductorDeAnalisis) -> some View {
         RoundedRectangle(cornerRadius: 6)
-            .fill(AppTheme.accent)
+            .fill(AppTheme.botonPrincipal)
             .frame(width: 28, height: 44)
-            .overlay(Image(systemName: icono).font(.title3.bold()).foregroundColor(AppTheme.textPrimary))
+            .overlay(Image(systemName: icono).font(.title3.bold()).foregroundStyle(AppTheme.textPrimary))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(nombre)
+            .accessibilityValue(SeleccionDeRecorte.formatear(valor))
+            .accessibilityAdjustableAction { direccion in
+                let paso: TimeInterval = direccion == .increment ? 0.5 : -0.5
+                seleccion.mover(manija, a: valor + paso)
+                reproductor.ir(a: seleccion.tiempo(de: manija))
+            }
     }
 
     private var tiempos: some View {
@@ -167,8 +168,8 @@ struct RecortarVideoView: View {
             Spacer()
             Text("Hasta \(SeleccionDeRecorte.formatear(seleccion.fin))")
         }
-        .font(.caption.monospacedDigit())
-        .foregroundColor(AppTheme.textPrimary)
+        .font(.subheadline.monospacedDigit())
+        .foregroundStyle(AppTheme.textPrimary)
     }
 
     private func verElTramo(_ reproductor: ReproductorDeAnalisis) {
