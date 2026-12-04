@@ -231,7 +231,7 @@ VARPOWER/                              # Raíz del repo
    - **Modelo de datos versión 3** (`VARPOWER 3.xcdatamodel`): atributo opcional `Intento.detalle` (JSON, `DetalleDelResultado`) con el estado de cada regla, los avisos, las repeticiones y si el ascenso se completó. Migración automática, con test. Los análisis anteriores muestran veredicto y faltas, **sin dar ninguna regla por cumplida**, y piden volver a analizar.
    - `VideoDelResultado` recalcula lo guardado para el visor y lo compara con el resultado (tramo y reglas incumplidas). Si no coincide (p. ej. un intento posterior rechazado) no ubica faltas y lo aclara.
    - Diseño revisado con la skill `ui-ux-pro-max`: contraste ≥ 4,5:1, zonas táctiles ≥ 44 pt, estilos de texto de iOS (con tamaños de accesibilidad los botones se desplazan con el contenido).
-   - **Los consejos (`TextosDeResultado.swift`) son un borrador pendiente de revisión** por el autor o su entrenador.
+   - Los consejos (`TextosDeResultado.swift`) fueron revisados por el autor. El "al menos un segundo" de la pausa en el pecho es un límite de la app, no del reglamento (ahí manda la orden del juez).
    - Verificado en el simulador: base anterior migrada, análisis sin detalle, banca nulo por pausa corta con una regla sin evaluar, "Ver este momento", "Volver a analizar" y texto grande. Sin probar: sentadilla y peso muerto con Vision real, y VoiceOver.
 
 15. **Sistema de diseño y pantallas de acceso** (PR #15) — la skill `ui-ux-pro-max` aplicada a Entrada, Inicio de sesión y Registro. Componentes compartidos: `PrimaryButton` (relleno), `SecondaryTextButton` (44 pt), `AppTextField` (etiqueta visible, error con ícono, ojo para la contraseña), `MarcaVarpower`. Tres rojos con rol propio en `AppTheme`: `accent` (bordes), `textoDeAcento` (texto, ≥ 4,5:1) y `botonPrincipal` (relleno con letra blanca). Credenciales incorrectas: mensaje único (no revela si el correo existe).
@@ -604,7 +604,7 @@ git checkout -b feature/integracion-vision
 
 ## 🎯 PRÓXIMOS PASOS INMEDIATOS
 
-1. Revisar los consejos de la pantalla de resultado y probarla en el iPhone
+1. Probar la pantalla de resultado con videos reales en el iPhone
 2. Captura en vivo con la cámara (y el botón Grabar video en el inicio)
 3. Rediseño (skill `ui-ux-pro-max`) de Recortar, Marcar banca y Visor de análisis
 4. Calibración pendiente: banca con videos nuevos (incluida una pausa corta de 0.5 s), peso muerto de costado y sentadilla alta
