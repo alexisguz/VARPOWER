@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="22758" systemVersion="23F79" minimumToolsVersion="Automatic" sourceLanguage="Swift" userDefinedModelVersionIdentifier="">
+    
+    <!-- ENTIDAD: Atleta -->
+    <entity name="Atleta" representedClassName="Atleta" syncable="YES">
+        <attribute name="alturaCm" optional="YES" attributeType="Double" usesScalarValueType="NO"/>
+        <attribute name="apellido" attributeType="String"/>
+        <attribute name="bio" optional="YES" attributeType="String"/>
+        <attribute name="email" attributeType="String"/>
+        <attribute name="fechaNacimiento" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="mejorBancaKg" optional="YES" attributeType="Double" usesScalarValueType="NO"/>
+        <attribute name="mejorPesoMuertoKg" optional="YES" attributeType="Double" usesScalarValueType="NO"/>
+        <attribute name="mejorSentadillaKg" optional="YES" attributeType="Double" usesScalarValueType="NO"/>
+        <attribute name="nacionalidad" optional="YES" attributeType="String"/>
+        <attribute name="nombre" attributeType="String"/>
+        <attribute name="passwordHash" attributeType="String"/>
+        <attribute name="peso" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="sexo" attributeType="Boolean" usesScalarValueType="YES"/>
+        <attribute name="usaLibras" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="usuario" optional="YES" attributeType="String"/>
+        <relationship name="videos" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Video" inverseName="atleta" inverseEntity="Video"/>
+        <fetchIndex name="byEmailIndex">
+            <fetchIndexElement property="email" type="Binary" order="ascending"/>
+        </fetchIndex>
+    </entity>
+    
+    <!-- ENTIDAD: Video -->
+    <entity name="Video" representedClassName="Video" syncable="YES">
+        <attribute name="duracionSegundos" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="estaAnalizado" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="fechaCaptura" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="pesoKg" optional="YES" attributeType="Double" usesScalarValueType="NO"/>
+        <attribute name="urlLocal" attributeType="String"/>
+        <relationship name="atleta" maxCount="1" deletionRule="Nullify" destinationEntity="Atleta" inverseName="videos" inverseEntity="Atleta"/>
+        <relationship name="intento" optional="YES" maxCount="1" deletionRule="Cascade" destinationEntity="Intento" inverseName="video" inverseEntity="Intento"/>
+    </entity>
+    
+    <!-- ENTIDAD: Intento -->
+    <entity name="Intento" representedClassName="Intento" syncable="YES">
+        <attribute name="detalle" optional="YES" attributeType="String"/>
+        <attribute name="esValido" attributeType="Boolean" usesScalarValueType="YES"/>
+        <attribute name="finSegundos" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="inicioSegundos" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="numeroRepeticion" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="reglasNoEvaluables" optional="YES" attributeType="String"/>
+        <attribute name="serieId" optional="YES" attributeType="String"/>
+        <attribute name="tipoLevantamiento" attributeType="String"/>
+        <attribute name="timestamp" attributeType="Date" usesScalarValueType="NO"/>
+        <relationship name="metricas" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="MetricaAnalisis" inverseName="intento" inverseEntity="MetricaAnalisis"/>
+        <relationship name="video" maxCount="1" deletionRule="Nullify" destinationEntity="Video" inverseName="intento" inverseEntity="Video"/>
+        <relationship name="violaciones" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Violacion" inverseName="intento" inverseEntity="Violacion"/>
+    </entity>
+    
+    <!-- ENTIDAD: MetricaAnalisis -->
+    <entity name="MetricaAnalisis" representedClassName="MetricaAnalisis" syncable="YES">
+        <attribute name="clave" attributeType="String"/>
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="unidad" attributeType="String"/>
+        <attribute name="valor" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <relationship name="intento" maxCount="1" deletionRule="Nullify" destinationEntity="Intento" inverseName="metricas" inverseEntity="Intento"/>
+    </entity>
+    
+    <!-- ENTIDAD BASE ABSTRACTA: Violacion -->
+    <entity name="Violacion" representedClassName="Violacion" isAbstract="YES" syncable="YES">
+        <attribute name="id" attributeType="UUID" usesScalarValueType="NO"/>
+        <relationship name="intento" maxCount="1" deletionRule="Nullify" destinationEntity="Intento" inverseName="violaciones" inverseEntity="Intento"/>
+    </entity>
+    
+    <!-- SUBCLASE: ViolacionProfundidadInsuficiente -->
+    <entity name="ViolacionProfundidadInsuficiente" representedClassName="ViolacionProfundidadInsuficiente" parentEntity="Violacion" syncable="YES">
+        <attribute name="deficitProfundidad" renamingIdentifier="anguloReal" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+    </entity>
+    
+    <!-- SUBCLASE: ViolacionReboteEnFondo -->
+    <entity name="ViolacionReboteEnFondo" representedClassName="ViolacionReboteEnFondo" parentEntity="Violacion" syncable="YES"/>
+    
+    <!-- SUBCLASE: ViolacionGluteosLevantados -->
+    <entity name="ViolacionGluteosLevantados" representedClassName="ViolacionGluteosLevantados" parentEntity="Violacion" syncable="YES">
+        <attribute name="diferenciaAltura" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+    </entity>
+    
+    <!-- SUBCLASE: ViolacionFaltaPausa -->
+    <entity name="ViolacionFaltaPausa" representedClassName="ViolacionFaltaPausa" parentEntity="Violacion" syncable="YES">
+        <attribute name="tiempoReal" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+    </entity>
+    
+    <!-- SUBCLASE: ViolacionRodillaNoExtendida -->
+    <entity name="ViolacionRodillaNoExtendida" representedClassName="ViolacionRodillaNoExtendida" parentEntity="Violacion" syncable="YES">
+        <attribute name="anguloReal" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+    </entity>
+    
+    <!-- SUBCLASE: ViolacionCaidaIncontrolada -->
+    <entity name="ViolacionCaidaIncontrolada" representedClassName="ViolacionCaidaIncontrolada" parentEntity="Violacion" syncable="YES">
+        <attribute name="velocidadPico" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+    </entity>
+    
+    <!-- SUBCLASE: ViolacionDescensoEnSubida (versión 2 del modelo) -->
+    <entity name="ViolacionDescensoEnSubida" representedClassName="ViolacionDescensoEnSubida" parentEntity="Violacion" syncable="YES">
+        <attribute name="caida" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="ladoLejano" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+    </entity>
+    
+</model>

@@ -4,6 +4,7 @@ enum AppScreen {
     case entrada
     case login
     case registro
+    case recuperarContraseña
     case inicio
 }
 
@@ -24,7 +25,8 @@ struct RootView: View {
                     atletaActual = atleta
                     screen = .inicio
                 },
-                onIrARegistro: { screen = .registro }
+                onIrARegistro: { screen = .registro },
+                onOlvideLaContraseña: { screen = .recuperarContraseña }
             )
 
         case .registro:
@@ -35,6 +37,9 @@ struct RootView: View {
                 },
                 onCancelar: { screen = .login }
             )
+
+        case .recuperarContraseña:
+            RecuperarContrasenaView(onVolver: { screen = .login })
 
         case .inicio:
             if let atleta = atletaActual {

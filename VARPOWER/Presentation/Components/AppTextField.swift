@@ -9,6 +9,9 @@ struct AppTextField: View {
     var isSecure: Bool = false
     var keyboard: UIKeyboardType = .default
     var contentType: UITextContentType?
+    var autocapitalization: TextInputAutocapitalization = .never
+    /// Texto fijo al final del campo, por ejemplo la unidad ("kg").
+    var sufijo: String?
     var error: String?
 
     @State private var mostrando = false
@@ -28,6 +31,13 @@ struct AppTextField: View {
                     .foregroundStyle(AppTheme.textPrimary)
                     .padding(.leading, 14)
                     .frame(minHeight: 48)
+                if let sufijo {
+                    Text(sufijo)
+                        .font(.body)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .padding(.horizontal, 14)
+                        .accessibilityHidden(true)
+                }
                 if isSecure {
                     Button { mostrando.toggle() } label: {
                         Image(systemName: mostrando ? "eye.slash" : "eye")
@@ -61,7 +71,7 @@ struct AppTextField: View {
         } else {
             TextField(label, text: $text, prompt: indicacion)
                 .keyboardType(keyboard)
-                .textInputAutocapitalization(.never)
+                .textInputAutocapitalization(autocapitalization)
                 .autocorrectionDisabled()
         }
     }
