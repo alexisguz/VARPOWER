@@ -11,6 +11,7 @@ struct LoginView: View {
 
     let onLoginExitoso: (Atleta) -> Void
     let onIrARegistro: () -> Void
+    let onOlvideLaContraseña: () -> Void
 
     var body: some View {
         ZStack {
@@ -47,6 +48,9 @@ struct LoginView: View {
                             contentType: .password,
                             error: errorDeLaContraseña
                         )
+                        SecondaryTextButton(title: "¿Olvidaste tu contraseña?", action: onOlvideLaContraseña)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.top, -12)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -97,6 +101,6 @@ struct LoginView: View {
 }
 
 #Preview {
-    LoginView(onLoginExitoso: { _ in }, onIrARegistro: {})
+    LoginView(onLoginExitoso: { _ in }, onIrARegistro: {}, onOlvideLaContraseña: {})
         .environment(\.managedObjectContext, PersistenceController.shared.container.viewContext)
 }
