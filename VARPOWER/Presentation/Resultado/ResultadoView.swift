@@ -102,6 +102,9 @@ struct ResultadoView: View {
                 .font(.subheadline)
                 .foregroundStyle(AppTheme.textPrimary)
         }
+        if let velocidad = modelo.velocidad {
+            tarjetaDeVelocidad(velocidad)
+        }
         if !modelo.avisos.isEmpty {
             tarjetaDeAvisos(modelo.avisos)
         }
@@ -149,6 +152,33 @@ struct ResultadoView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(color(modelo.veredicto), lineWidth: 2))
         .accessibilityElement(children: .combine)
+    }
+
+    /// La velocidad media de la subida (de la posición más baja al bloqueo), y su pico y duración si se guardaron.
+    private func tarjetaDeVelocidad(_ velocidad: ResumenDeVelocidad) -> some View {
+        tarjeta {
+            encabezadoDeTarjeta("Velocidad de la barra", icono: "speedometer", color: AppTheme.textoDeAcento)
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                dato(velocidad.textoDeLaMedia, "media de la subida", destacado: true)
+                if let pico = velocidad.pico { dato(ResumenDeVelocidad.texto(pico), "pico") }
+                if let duracion = velocidad.duracionConcentrica {
+                    dato(String(format: "%.2f s", duracion).replacingOccurrences(of: ".", with: ","), "hasta el bloqueo")
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func dato(_ valor: String, _ rotulo: String, destacado: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(valor)
+                .font(destacado ? .title2.bold() : .headline)
+                .monospacedDigit()
+                .foregroundStyle(AppTheme.textPrimary)
+            Text(rotulo)
+                .font(.caption)
+                .foregroundStyle(AppTheme.textSecondary)
+        }
     }
 
     private func tarjetaDeAvisos(_ avisos: [String]) -> some View {

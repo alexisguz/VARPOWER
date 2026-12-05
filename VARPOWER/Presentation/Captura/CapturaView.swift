@@ -68,11 +68,7 @@ struct CapturaView: View {
                 barraSuperior
                 Spacer()
                 if modelo.control.fase == .listo {
-                    Text("Cámara fija, de costado y de cuerpo entero. Ubicate dentro de la guía.")
-                        .font(.footnote)
-                        .foregroundStyle(.white)
-                        .padding(10)
-                        .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 12))
+                    avisoDelTripode
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
                 }
@@ -80,6 +76,34 @@ struct CapturaView: View {
                 barraInferior
             }
         }
+    }
+
+    /// El aviso de antes de grabar: sin cámara fija, el recorrido y la velocidad de la barra no valen.
+    private var avisoDelTripode: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("Usá un trípode", systemImage: "exclamationmark.triangle")
+                .font(.subheadline.weight(.semibold))
+            Text("Cámara fija, de costado y de cuerpo entero, con el disco a la vista. Si el celular se mueve, la velocidad y el recorrido de la barra no son confiables. Ubicate dentro de la guía.")
+                .font(.footnote)
+        }
+        .foregroundStyle(.white)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.25), lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "60 fps": con qué cuadros por segundo se graba.
+    private var etiquetaDeFps: some View {
+        Text("\(modelo.cuadrosPorSegundo) fps")
+            .font(.footnote.weight(.semibold).monospacedDigit())
+            .foregroundStyle(modelo.cuadrosPorSegundo >= Int(CamaraDeCaptura.fpsDeseados) ? .white : Color.yellow)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 32)
+            .background(.black.opacity(0.6), in: Capsule())
+            .opacity(modelo.cuadrosPorSegundo > 0 ? 1 : 0)
+            .accessibilityLabel("Grabando a \(modelo.cuadrosPorSegundo) cuadros por segundo")
     }
 
     /// La silueta de dónde pararse. Es solo una ayuda visual.
@@ -115,7 +139,8 @@ struct CapturaView: View {
                     .background(.black.opacity(0.6), in: Capsule())
             }
             Spacer()
-            Color.clear.frame(width: 44, height: 44)
+            etiquetaDeFps
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)

@@ -17,6 +17,8 @@ struct AnalisisVisualView: View {
     @State private var rango: ClosedRange<TimeInterval>?
     @State private var modelo: ModeloDeAnalisisVisual?
     @State private var modeloDeBanca: ModeloDeBancaVisual?
+    /// El disco seguido en sentadilla y peso muerto (nil si no se marcó): da el recorrido de la barra y la velocidad.
+    @State private var seguimientoDelDisco: SeguimientoDeBanca?
     @State private var tipo: TipoLevantamiento = .sentadilla
     @State private var cargado = false
 
@@ -158,7 +160,8 @@ struct AnalisisVisualView: View {
             extraccion = guardado
             rango = almacenDePoses.cargarRango(para: video.id)
             if let anterior = video.intento.flatMap({ TipoLevantamiento(rawValue: $0.tipoLevantamiento) }) { tipo = anterior }
-            modelo = ModeloDeAnalisisVisual(extraccion: guardado, tipo: tipo, duracionDelVideo: video.duracionSegundos, rango: rango)
+            seguimientoDelDisco = AlmacenDeBanca.deDisco(directorio: servicio.directorio).cargar(para: video.id)?.seguimiento
+            modelo = ModeloDeAnalisisVisual(extraccion: guardado, tipo: tipo, duracionDelVideo: video.duracionSegundos, rango: rango, seguimientoDelDisco: seguimientoDelDisco)
             reproductor = ReproductorDeAnalisis(url: servicio.urlDelArchivo(de: video), rango: rango)
         }
         if let momentoInicial { reproductor?.ir(a: momentoInicial) }
@@ -167,7 +170,7 @@ struct AnalisisVisualView: View {
 
     private func recalcular(para nuevo: TipoLevantamiento) {
         guard let extraccion else { return }
-        modelo = ModeloDeAnalisisVisual(extraccion: extraccion, tipo: nuevo, duracionDelVideo: video.duracionSegundos, rango: rango)
+        modelo = ModeloDeAnalisisVisual(extraccion: extraccion, tipo: nuevo, duracionDelVideo: video.duracionSegundos, rango: rango, seguimientoDelDisco: seguimientoDelDisco)
     }
 
     private static func rotulo(_ velocidad: Float) -> String {

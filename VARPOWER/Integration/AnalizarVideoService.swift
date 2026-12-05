@@ -42,6 +42,8 @@ struct ResultadoDelAnalisis {
     let duracionDelVideo: TimeInterval
     /// El recorte que eligió el atleta; nil = todo el video.
     var rango: ClosedRange<TimeInterval>? = nil
+    /// La velocidad de la barra en la subida; nil si no se marcó el disco o no se pudo medir.
+    var velocidad: VelocidadDelLevantamiento? = nil
 }
 
 /// Caso de uso completo: video guardado → Vision → motor de reglas → Core Data.
@@ -56,6 +58,12 @@ struct AnalizarVideoService {
     let seguidor: any SeguidorDeBanca
     /// Dónde se guarda ese seguimiento, para la pantalla de análisis visual.
     let almacenDeBanca: AlmacenDeBanca
+    /// Dónde se guarda el seguimiento del disco en la sentadilla y el peso muerto (el barpath y la velocidad).
+    let almacenDeDisco: AlmacenDeBanca
+
+    /// Cuadros por segundo con que se sigue el disco. La velocidad se mide sobre ese seguimiento: con 60 fps
+    /// (los que graba la app) hay el doble de puntos que con 30 y la velocidad pico sale más fiel.
+    static let fpsDelSeguimiento: Double = 60
 
     /// Mínimo de cuadros con persona para que el análisis tenga sentido.
     static let cuadrosMinimosConPersona = 5
@@ -74,6 +82,7 @@ struct AnalizarVideoService {
         self.almacenDePoses = AlmacenDePoses(directorio: self.videoService.directorio)
         self.seguidor = seguidor ?? SeguidorVision()
         self.almacenDeBanca = AlmacenDeBanca(directorio: self.videoService.directorio)
+        self.almacenDeDisco = AlmacenDeBanca.deDisco(directorio: self.videoService.directorio)
     }
 
     /// Analiza un video ya importado y guarda el resultado como `Intento`.
@@ -82,15 +91,19 @@ struct AnalizarVideoService {
     /// El video NO necesita estar recortado: se detecta solo dónde empieza y termina el levantamiento
     /// (`segmentar`), y las reglas se aplican únicamente a ese tramo.
     ///
-    /// - Parameter rango: Segundos del video donde buscar el levantamiento (por ejemplo, el recorte manual
-    ///   del atleta). Si es nil se busca en todo el video.
+    /// - Parameters:
+    ///   - rango: Segundos del video donde buscar el levantamiento (por ejemplo, el recorte manual
+    ///     del atleta). Si es nil se busca en todo el video.
+    ///   - disco: El disco que el atleta marcó (solo `discoCercano`). Con él se sigue la barra y se mide la velocidad;
+    ///     sin él (o si no se pudo seguir) el análisis sale igual, sin barpath ni velocidad.
     /// - Throws: `ErrorDeAnalisis` si el video no sirve para analizar (no se guarda nada en ese caso).
     @discardableResult
     func analizar(
         _ video: Video,
         tipo: TipoLevantamiento,
         fpsMaximo: Double = 30,
-        rango: ClosedRange<TimeInterval>? = nil
+        rango: ClosedRange<TimeInterval>? = nil,
+        disco: MarcasDeBanca? = nil
     ) async throws -> ResultadoDelAnalisis {
         guard tipo != .pressBanca else { throw ErrorDeAnalisis.faltanMarcas }
         let archivo = try archivoExistente(de: video)
@@ -103,6 +116,7 @@ struct AnalizarVideoService {
         try? almacenDePoses.guardar(extraccion, rango: rango, para: video.id)
         // El visor muestra el último análisis: si antes se había analizado como banca, eso ya no corresponde.
         almacenDeBanca.eliminar(para: video.id)
+        almacenDeDisco.eliminar(para: video.id)   // el del análisis anterior ya no corresponde
         guard extraccion.cuadrosConPersona >= Self.cuadrosMinimosConPersona,
               extraccion.proporcionConPersona >= Self.proporcionMinimaConPersona else {
             throw ErrorDeAnalisis.personaNoDetectada
@@ -114,7 +128,9 @@ struct AnalizarVideoService {
         case .success(let encontrada): evaluacion = encontrada
         case .failure(let error): throw Self.errorDeAnalisis(error, tipo: tipo)
         }
-        return try guardar(evaluacion.validacion, segmento: evaluacion.segmento, video: video, tipo: tipo, rango: rango)
+        // El disco se sigue DESPUÉS de saber que el video sirve: si se rechaza, no se pierde tiempo siguiéndolo.
+        let velocidad = await seguirElDisco(disco, tipo: tipo, evaluacion: evaluacion, archivo: archivo, video: video, rango: rango)
+        return try guardar(evaluacion.validacion, segmento: evaluacion.segmento, video: video, tipo: tipo, rango: rango, velocidad: velocidad)
     }
 
     /// Analiza un press de banca siguiendo lo que el atleta marcó en un cuadro del video.
@@ -128,7 +144,7 @@ struct AnalizarVideoService {
     func analizarBanca(
         _ video: Video,
         marcas: MarcasDeBanca,
-        fpsMaximo: Double = 30,
+        fpsMaximo: Double = AnalizarVideoService.fpsDelSeguimiento,
         rango: ClosedRange<TimeInterval>? = nil
     ) async throws -> ResultadoDelAnalisis {
         let archivo = try archivoExistente(de: video)
@@ -137,13 +153,20 @@ struct AnalizarVideoService {
         let guardado = BancaGuardada(marcas: marcas, seguimiento: seguimiento, rangoAnalizado: rango.map { [$0.lowerBound, $0.upperBound] })
         try? almacenDeBanca.guardar(guardado, para: video.id)
         almacenDePoses.eliminar(para: video.id)
+        almacenDeDisco.eliminar(para: video.id)
 
         let evaluacion: EvaluacionDeBanca
         switch evaluarBanca(seguimiento) {
         case .success(let encontrada): evaluacion = encontrada
         case .failure(let error): throw Self.errorDeAnalisis(error, tipo: .pressBanca)
         }
-        return try guardar(evaluacion.validacion, segmento: evaluacion.segmento, video: video, tipo: .pressBanca, rango: rango)
+        let velocidad = MedidorDeVelocidad.medir(
+            .pressBanca,
+            posiciones: seguimiento.discoCercano,
+            diametro: seguimiento.diametroDelDisco,
+            tramo: evaluacion.segmento.inicio...evaluacion.segmento.fin
+        )
+        return try guardar(evaluacion.validacion, segmento: evaluacion.segmento, video: video, tipo: .pressBanca, rango: rango, velocidad: velocidad)
     }
 
     // MARK: - Comunes
@@ -165,12 +188,39 @@ struct AnalizarVideoService {
         return archivo
     }
 
+    /// Sigue el disco que marcó el atleta y mide la velocidad de la barra. Nunca hace fallar el análisis: sin
+    /// disco, o si Vision lo pierde, simplemente no hay barpath ni velocidad (y se borra lo que hubiera de antes).
+    private func seguirElDisco(
+        _ disco: MarcasDeBanca?,
+        tipo: TipoLevantamiento,
+        evaluacion: EvaluacionDeIntento,
+        archivo: URL,
+        video: Video,
+        rango: ClosedRange<TimeInterval>?
+    ) async -> VelocidadDelLevantamiento? {
+        almacenDeDisco.eliminar(para: video.id)
+        guard let disco, evaluacion.suelta == nil else { return nil }
+        let marcas = MarcasDeBanca(tiempo: disco.tiempo, discoCercano: disco.discoCercano)
+        guard let seguimiento = try? await seguidor.seguir(en: archivo, marcas: marcas, hasta: rango?.upperBound, fpsMaximo: Self.fpsDelSeguimiento),
+              seguimiento.discoCercano.count > 1 else { return nil }
+        let guardado = BancaGuardada(marcas: marcas, seguimiento: seguimiento, rangoAnalizado: rango.map { [$0.lowerBound, $0.upperBound] })
+        try? almacenDeDisco.guardar(guardado, para: video.id)
+        let segmento = evaluacion.segmento
+        return MedidorDeVelocidad.medir(
+            tipo,
+            posiciones: seguimiento.discoCercano,
+            diametro: seguimiento.diametroDelDisco,
+            tramo: segmento.inicio...segmento.fin
+        )
+    }
+
     private func guardar(
         _ resultado: ResultadoValidacion,
         segmento: SegmentoDeIntento,
         video: Video,
         tipo: TipoLevantamiento,
-        rango: ClosedRange<TimeInterval>?
+        rango: ClosedRange<TimeInterval>?,
+        velocidad: VelocidadDelLevantamiento? = nil
     ) throws -> ResultadoDelAnalisis {
         // Si no se pudo medir NINGUNA regla no hay nada que guardar. Si se midió alguna, se guarda: las otras quedan
         // como "no evaluables" y el intento no se declara válido.
@@ -185,12 +235,13 @@ struct AnalizarVideoService {
                 inicioSegundos: segmento.inicio,
                 finSegundos: segmento.fin,
                 repeticionesDetectadas: segmento.repeticionesDetectadas,
-                ascensoCompleto: segmento.ascensoCompleto
+                ascensoCompleto: segmento.ascensoCompleto,
+                velocidad: velocidad
             )
         } catch {
             context.rollback()
             throw error
         }
-        return ResultadoDelAnalisis(validacion: resultado, segmento: segmento, duracionDelVideo: video.duracionSegundos, rango: rango)
+        return ResultadoDelAnalisis(validacion: resultado, segmento: segmento, duracionDelVideo: video.duracionSegundos, rango: rango, velocidad: velocidad)
     }
 }
