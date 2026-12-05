@@ -92,6 +92,7 @@ struct InicioView: View {
         }
         .sheet(item: $elegido, onDismiss: alCerrarLosDatos) { pedido in
             DatosDelLevantamientoView(
+                url: pedido.url,
                 importando: importando,
                 onContinuar: { peso, tipo in
                     Task { await importar(pedido.url, peso: peso, tipo: tipo) }
@@ -104,11 +105,14 @@ struct InicioView: View {
                 url: VideoService(context: context).urlDelArchivo(de: pedido.video),
                 video: pedido.video,
                 tipo: pedido.tipo,
-                onAnalizar: { rango in
-                    Task { await analizar(pedido.video, como: pedido.tipo, rango: rango) }
-                },
-                onAnalizarBanca: { marcas, rango in
-                    Task { await analizarBanca(pedido.video, marcas: marcas, rango: rango) }
+                onAnalizar: { rango, marcas in
+                    if pedido.tipo == .pressBanca {
+                        // La banca no se puede analizar sin marcas: la pantalla de marcado no deja omitirlas.
+                        guard let marcas else { return }
+                        Task { await analizarBanca(pedido.video, marcas: marcas, rango: rango) }
+                    } else {
+                        Task { await analizar(pedido.video, como: pedido.tipo, rango: rango, disco: marcas) }
+                    }
                 }
             )
         }
@@ -390,11 +394,11 @@ struct InicioView: View {
         preparacionPendiente = nil
     }
 
-    private func analizar(_ video: Video, como tipo: TipoLevantamiento, rango: ClosedRange<TimeInterval>?) async {
+    private func analizar(_ video: Video, como tipo: TipoLevantamiento, rango: ClosedRange<TimeInterval>?, disco: MarcasDeBanca?) async {
         analizandoID = video.id
         defer { analizandoID = nil }
         do {
-            try await AnalizarVideoService(context: context).analizar(video, tipo: tipo, rango: rango)
+            try await AnalizarVideoService(context: context).analizar(video, tipo: tipo, rango: rango, disco: disco)
             videoConResultado = video
         } catch {
             mensajeDeError = error.localizedDescription
@@ -472,8 +476,8 @@ private struct FilaView: View {
 
     private var detalle: String {
         let fecha = fila.fecha.formatted(date: .abbreviated, time: .shortened)
-        guard let peso = fila.pesoTexto else { return fecha }
-        return "\(peso) · \(fecha)"
+        guard let medidas = fila.medidasTexto else { return fecha }
+        return "\(medidas) · \(fecha)"
     }
 
     private var veredicto: some View {

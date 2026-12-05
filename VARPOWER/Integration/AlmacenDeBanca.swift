@@ -22,9 +22,17 @@ nonisolated func rangoGuardado(_ valores: [Double]?) -> ClosedRange<TimeInterval
 /// protegen con `FileProtectionType.complete` y se excluyen del backup de iCloud.
 nonisolated struct AlmacenDeBanca {
     let directorio: URL
+    /// "banca" para el seguimiento de un press de banca. "disco" para el del disco marcado en sentadilla y peso muerto
+    /// (mismo formato, pero en archivo aparte: ahí el análisis sale de la pose y el disco solo da la barra y la velocidad).
+    var sufijo = "banca"
+
+    /// El almacén del disco que se sigue en la sentadilla y el peso muerto.
+    static func deDisco(directorio: URL) -> AlmacenDeBanca {
+        AlmacenDeBanca(directorio: directorio, sufijo: "disco")
+    }
 
     func url(para idDelVideo: UUID) -> URL {
-        directorio.appending(path: "\(idDelVideo.uuidString).banca.json")
+        directorio.appending(path: "\(idDelVideo.uuidString).\(sufijo).json")
     }
 
     func existe(para idDelVideo: UUID) -> Bool {

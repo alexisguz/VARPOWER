@@ -55,12 +55,24 @@ struct ModeloDeAnalisisVisual: DatosDelGrafico {
     /// Duración del video completo, si se conoce.
     let duracion: TimeInterval
     let rango: ClosedRange<TimeInterval>?
+    /// El lado del cuerpo (el que Vision ve mejor) sobre el que se miden los ángulos de cadera y rodilla.
+    let lado: LadoDelCuerpo
+    /// El recorrido de la barra y su velocidad. nil si no se marcó el disco (o no se pudo seguir).
+    let disco: DatosDelDisco?
 
-    init(extraccion: ExtraccionDePoses, tipo: TipoLevantamiento, duracionDelVideo: TimeInterval? = nil, rango: ClosedRange<TimeInterval>? = nil) {
+    /// - Parameter seguimientoDelDisco: Lo que se siguió del disco marcado, si se marcó.
+    init(
+        extraccion: ExtraccionDePoses,
+        tipo: TipoLevantamiento,
+        duracionDelVideo: TimeInterval? = nil,
+        rango: ClosedRange<TimeInterval>? = nil,
+        seguimientoDelDisco: SeguimientoDeBanca? = nil
+    ) {
         self.tipo = tipo
         self.rango = rango
         self.muestras = extraccion.muestras.sorted { $0.timestamp < $1.timestamp }
         self.fotogramas = TraductorDePose.fotogramas(de: extraccion)
+        self.lado = MedidorDeAngulos.ladoMasVisible(fotogramas)
         self.curva = curvaDeAltura(tipo, secuencia: fotogramas)?.serie ?? []
         self.duracion = max(duracionDelVideo ?? 0, muestras.last?.timestamp ?? 0)
 
@@ -72,11 +84,21 @@ struct ModeloDeAnalisisVisual: DatosDelGrafico {
             self.velocidadDeBajada = tipo == .pesoMuerto && evaluado.suelta == nil
                 ? velocidadMaximaDeBajada(recortar(fotogramas, a: evaluado.segmento)) : nil
             self.marcas = Self.calcularMarcas(tipo: tipo, evaluacion: evaluado, enElTramo: recortar(fotogramas, a: evaluado.segmento))
+            // Con la misma medición que se guardó: si la barra se soltó, no hubo velocidad que guardar.
+            self.disco = evaluado.suelta == nil
+                ? seguimientoDelDisco.flatMap { DatosDelDisco(seguimiento: $0, tipo: tipo, tramo: evaluado.segmento) } : nil
         } else {
             self.validacion = nil
             self.velocidadDeBajada = nil
             self.marcas = []
+            self.disco = seguimientoDelDisco.flatMap { DatosDelDisco(seguimiento: $0, tipo: tipo, tramo: nil) }
         }
+    }
+
+    /// Los ángulos de cadera y rodilla de todo el video. Hay que pasarle la proporción del video (ancho / alto):
+    /// sin ella los ángulos salen deformados.
+    func angulos(aspecto: Double) -> SerieDeAngulos {
+        MedidorDeAngulos.serie(fotogramas, lado: lado, aspecto: aspecto)
     }
 
     // MARK: - Consultas
@@ -131,6 +153,7 @@ struct ModeloDeAnalisisVisual: DatosDelGrafico {
             if let velocidadDeBajada {
                 lineas.append("Velocidad máxima de bajada: \(String(format: "%.1f", velocidadDeBajada)) escalas por segundo (dato informativo, no anula).")
             }
+            if let resumenDelDisco = disco?.resumen { lineas.append(resumenDelDisco) }
             return lineas.joined(separator: "\n")
         case .failure(.segmentacion(.datosInsuficientes)):
             return ErrorDeAnalisis.datosInsuficientes.errorDescription ?? ""

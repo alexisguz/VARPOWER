@@ -22,7 +22,8 @@ struct AnalisisService {
         inicioSegundos: Double = 0,
         finSegundos: Double? = nil,
         repeticionesDetectadas: Int = 1,
-        ascensoCompleto: Bool = true
+        ascensoCompleto: Bool = true,
+        velocidad: VelocidadDelLevantamiento? = nil
     ) throws {
         // 1. Crear la entidad Intento
         let entity = NSEntityDescription.entity(forEntityName: "Intento", in: context)!
@@ -50,16 +51,17 @@ struct AnalisisService {
             intento: intento
         )
         
-        // 3. Opcional: Persistir métricas adicionales
-        // TODO: Expandir ResultadoValidacion para incluir métricas numéricas
-        // Ejemplo:
-        // let entityMetrica = NSEntityDescription.entity(forEntityName: "MetricaAnalisis", in: context)!
-        // let metrica = MetricaAnalisis(entity: entityMetrica, insertInto: context)
-        // metrica.id = UUID()
-        // metrica.clave = "profundidad_maxima"
-        // metrica.valor = 85.3
-        // metrica.unidad = "grados"
-        // metrica.intento = intento
+        // 3. Métricas: por ahora, la velocidad de la barra (solo si se marcó el disco).
+        if let velocidad {
+            for medicion in ClaveDeMetrica.mediciones(de: velocidad) {
+                let metrica = MetricaAnalisis(entity: NSEntityDescription.entity(forEntityName: "MetricaAnalisis", in: context)!, insertInto: context)
+                metrica.id = UUID()
+                metrica.clave = medicion.clave.rawValue
+                metrica.valor = medicion.valor
+                metrica.unidad = medicion.clave.unidad
+                metrica.intento = intento
+            }
+        }
         
         // 4. Marcar el video como analizado
         video.estaAnalizado = true

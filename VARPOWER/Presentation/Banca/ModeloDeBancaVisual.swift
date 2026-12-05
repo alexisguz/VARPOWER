@@ -10,6 +10,8 @@ struct ModeloDeBancaVisual: DatosDelGrafico {
     let marcas: [MarcaDeAnalisis]
     let duracion: TimeInterval
     let rango: ClosedRange<TimeInterval>?
+    /// El recorrido del disco cercano (el de la barra) y su velocidad.
+    let disco: DatosDelDisco?
 
     init(seguimiento: SeguimientoDeBanca, duracionDelVideo: TimeInterval? = nil, rango: ClosedRange<TimeInterval>? = nil) {
         self.seguimiento = seguimiento
@@ -20,8 +22,10 @@ struct ModeloDeBancaVisual: DatosDelGrafico {
         self.evaluacion = evaluacion
         if case .success(let evaluado) = evaluacion {
             self.marcas = Self.calcularMarcas(evaluado)
+            self.disco = DatosDelDisco(seguimiento: seguimiento, tipo: .pressBanca, tramo: evaluado.segmento)
         } else {
             self.marcas = []
+            self.disco = DatosDelDisco(seguimiento: seguimiento, tipo: .pressBanca, tramo: nil)
         }
     }
 
@@ -60,6 +64,7 @@ struct ModeloDeBancaVisual: DatosDelGrafico {
             let fragmento = FragmentoDeVideo(rango: rango, duracionDelVideo: duracion)
             lineas.append(String(format: "Tramo analizado: %.1f s a %.1f s.", fragmento.relativo(evaluado.segmento.inicio), fragmento.relativo(evaluado.segmento.fin)))
             lineas.append(contentsOf: Self.mediciones(evaluado))
+            if let resumenDelDisco = disco?.resumen { lineas.append(resumenDelDisco) }
             return lineas.joined(separator: "\n")
         case .failure(let error):
             return AnalizarVideoService.errorDeAnalisis(error, tipo: .pressBanca).errorDescription ?? ""

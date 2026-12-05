@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Lo que hay que saber del video antes de analizarlo: qué levantamiento es y cuántos kilos se intentaron.
 struct DatosDelLevantamientoView: View {
+    /// El video elegido o grabado: de él se lee a cuántos cuadros por segundo está.
+    var url: URL? = nil
     let importando: Bool
     let onContinuar: (Double, TipoLevantamiento) -> Void
     let onCancelar: () -> Void
@@ -10,6 +12,7 @@ struct DatosDelLevantamientoView: View {
     @State private var tipo: TipoLevantamiento?
     @State private var errorDelPeso: String?
     @State private var errorDelTipo: String?
+    @State private var cuadros: CuadrosDelVideo?
 
     var body: some View {
         ZStack {
@@ -25,6 +28,8 @@ struct DatosDelLevantamientoView: View {
                             .font(.title2.bold())
                             .foregroundStyle(AppTheme.textPrimary)
                             .accessibilityAddTraits(.isHeader)
+
+                        if let cuadros { avisoDeCuadros(cuadros) }
 
                         AppTextField(
                             label: "Peso levantado (kg)",
@@ -52,8 +57,11 @@ struct DatosDelLevantamientoView: View {
                         }
                     }
                     .padding(.top, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: ocultarTeclado)
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .scrollDismissesKeyboard(.immediately)
             }
             .padding(.horizontal, 24)
         }
@@ -74,10 +82,49 @@ struct DatosDelLevantamientoView: View {
             .background(AppTheme.background)
         }
         .interactiveDismissDisabled(importando)
+        .toolbar {
+            // El teclado numérico no tiene tecla de "Listo": sin este botón no hay cómo cerrarlo.
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Listo", action: ocultarTeclado)
+            }
+        }
         .onChange(of: texto) { _, _ in errorDelPeso = nil }
+        .task {
+            guard let url else { return }
+            cuadros = await LectorDeCuadros.cuadros(de: url)
+        }
+    }
+
+    /// A cuántos fps está el video, y si conviene usar uno de 60.
+    private func avisoDeCuadros(_ cuadros: CuadrosDelVideo) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: cuadros.esSuficiente ? "checkmark.circle" : "exclamationmark.triangle")
+                .foregroundStyle(cuadros.esSuficiente ? AppTheme.veredictoValido : AppTheme.veredictoIncompleto)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(cuadros.titulo)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                Text(cuadros.detalle)
+                    .font(.footnote)
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func ocultarTeclado() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private func continuar() {
+        ocultarTeclado()
         errorDelPeso = nil
         errorDelTipo = nil
         let peso = PesoDelLevantamiento.interpretar(texto)

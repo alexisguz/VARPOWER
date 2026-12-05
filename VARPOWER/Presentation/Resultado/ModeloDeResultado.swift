@@ -25,6 +25,8 @@ struct ModeloDeResultado: Equatable {
     let notas: [String]
     /// El análisis se guardó antes de que existiera el detalle por regla.
     let sinDetalle: Bool
+    /// La velocidad de la barra en la subida. nil si no se marcó el disco al analizar (o es un análisis anterior).
+    let velocidad: ResumenDeVelocidad?
 
     /// - Parameter momentos: Instante de cada falta, si se pudo recalcular (ver `VideoDelResultado`).
     /// - Returns: nil si el intento guardado tiene un levantamiento que la app no conoce.
@@ -32,6 +34,7 @@ struct ModeloDeResultado: Equatable {
         guard let tipo = TipoLevantamiento(rawValue: intento.tipoLevantamiento) else { return nil }
         self.tipo = tipo
         fecha = intento.timestamp
+        velocidad = ResumenDeVelocidad(intento: intento)
 
         let detalle = DetalleDelResultado(texto: intento.detalle)
         sinDetalle = detalle == nil

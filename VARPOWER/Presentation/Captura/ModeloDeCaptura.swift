@@ -15,6 +15,8 @@ final class ModeloDeCaptura {
     private(set) var lentes: [LenteDeCamara] = []
     private(set) var lenteElegido: String?
     private(set) var esFrontal = false
+    /// Cuadros por segundo con que se graba (0 hasta que la cámara está lista).
+    private(set) var cuadrosPorSegundo = 0
     private var ultimoLenteTrasero: String?
 
     let camara = CamaraDeCaptura()
@@ -35,6 +37,7 @@ final class ModeloDeCaptura {
             lentes = todos.count > 1 ? todos : []
             lenteElegido = camara.idDelLenteActual
             ultimoLenteTrasero = lenteElegido
+            cuadrosPorSegundo = Int(camara.cuadrosPorSegundo)
             camara.iniciar()
         }
     }
@@ -45,7 +48,10 @@ final class ModeloDeCaptura {
         guard control.fase == .listo, !esFrontal, lente.id != lenteElegido else { return }
         lenteElegido = lente.id
         ultimoLenteTrasero = lente.id
-        Task { await camara.usar(dispositivoID: lente.id) }
+        Task {
+            await camara.usar(dispositivoID: lente.id)
+            cuadrosPorSegundo = Int(camara.cuadrosPorSegundo)
+        }
     }
 
     func voltear() {
@@ -54,11 +60,17 @@ final class ModeloDeCaptura {
             guard let id = ultimoLenteTrasero else { return }
             esFrontal = false
             lenteElegido = id
-            Task { await camara.usar(dispositivoID: id) }
+            Task {
+                await camara.usar(dispositivoID: id)
+                cuadrosPorSegundo = Int(camara.cuadrosPorSegundo)
+            }
         } else if let id = CamaraDeCaptura.idDeLaCamaraFrontal() {
             esFrontal = true
             lenteElegido = id
-            Task { await camara.usar(dispositivoID: id) }
+            Task {
+                await camara.usar(dispositivoID: id)
+                cuadrosPorSegundo = Int(camara.cuadrosPorSegundo)
+            }
         }
     }
 

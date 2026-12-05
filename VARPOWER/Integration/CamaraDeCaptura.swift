@@ -18,7 +18,10 @@ nonisolated enum ErrorDeCaptura: Error {
     case noSeGuardo
 }
 
-/// La cámara trasera grabando en vertical a 1080p, con audio si el atleta dio el permiso del micrófono.
+/// La cámara trasera grabando en vertical a 1080p y 60 cuadros por segundo (30 si el dispositivo no llega a 60),
+/// con audio si el atleta dio el permiso del micrófono.
+///
+/// Los 60 fps dan el doble de puntos para seguir la barra, y la velocidad sale más fiel (sobre todo la pico).
 /// Todo lo de AVFoundation corre en una cola propia.
 nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingDelegate, @unchecked Sendable {
     let sesion = AVCaptureSession()
@@ -27,6 +30,13 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
     private var esperandoElFin: CheckedContinuation<URL, Error>?
     private var configurada = false
     private var entradaDeVideo: AVCaptureDeviceInput?
+    private var fpsElegidos: Double = 30
+
+    /// Cuadros por segundo con que se está grabando (los del formato elegido para la cámara en uso).
+    var cuadrosPorSegundo: Double { cola.sync { fpsElegidos } }
+
+    /// Cuadros por segundo que se prefieren al grabar. Si el formato no llega, se baja a 30.
+    static let fpsDeseados: Double = 60
 
     /// Se llama si la grabación termina sin que se haya pedido (almacenamiento lleno, interrupción).
     var alTerminarSolo: (@Sendable (Result<URL, Error>) -> Void)?
@@ -39,6 +49,7 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
         return await withCheckedContinuation { continuacion in
             cola.async {
                 self.configurar(conAudio: conAudio)
+                self.ajustarCuadrosPorSegundo()
                 continuacion.resume(returning: self.configurada ? .lista : .sinCamara)
             }
         }
@@ -130,6 +141,32 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
         sesion.sessionPreset = sesion.canSetSessionPreset(.hd1920x1080) ? .hd1920x1080 : .high
         sesion.commitConfiguration()
         ponerVertical()
+        ajustarCuadrosPorSegundo()
+    }
+
+    /// Elige para la cámara en uso un formato de 1080p que llegue a `fpsDeseados` (o, si no, a 30) y lo fija.
+    /// Se hace con la sesión ya armada: elegir un formato a mano deja de usar el preset, por eso va después.
+    private func ajustarCuadrosPorSegundo() {
+        guard let dispositivo = entradaDeVideo?.device else { return }
+        for objetivo in [Self.fpsDeseados, 30] {
+            let formato = dispositivo.formats.first { formato in
+                let medidas = CMVideoFormatDescriptionGetDimensions(formato.formatDescription)
+                return medidas.width == 1920 && medidas.height == 1080
+                    && formato.videoSupportedFrameRateRanges.contains { $0.minFrameRate <= objetivo && objetivo <= $0.maxFrameRate }
+            }
+            guard let formato, (try? dispositivo.lockForConfiguration()) != nil else { continue }
+            dispositivo.activeFormat = formato
+            let duracion = CMTime(value: 1, timescale: CMTimeScale(objetivo))
+            dispositivo.activeVideoMinFrameDuration = duracion
+            dispositivo.activeVideoMaxFrameDuration = duracion
+            dispositivo.unlockForConfiguration()
+            fpsElegidos = objetivo
+            ponerVertical()
+            return
+        }
+        // Ningún formato de 1080p sirvió: queda lo que dejó el preset.
+        let duracion = dispositivo.activeVideoMinFrameDuration
+        fpsElegidos = duracion.seconds > 0 ? (1 / duracion.seconds).rounded() : 30
     }
 
     func iniciar() {

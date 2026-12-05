@@ -8,6 +8,8 @@ struct FilaDelHistorial: Identifiable, Equatable {
     let fecha: Date
     let pesoKg: Double?
     let veredicto: Veredicto?
+    /// Velocidad media de la subida, en m/s. nil si no se marcó el disco al analizar.
+    let velocidadMedia: Double?
 
     var estaAnalizado: Bool { veredicto != nil }
 
@@ -16,17 +18,27 @@ struct FilaDelHistorial: Identifiable, Equatable {
     /// "80 kg" o "62,5 kg"; nil si no se cargó el peso.
     var pesoTexto: String? { pesoKg.map(PesoDelLevantamiento.texto) }
 
-    init(id: UUID, tipo: TipoLevantamiento?, fecha: Date, pesoKg: Double?, veredicto: Veredicto?) {
+    init(id: UUID, tipo: TipoLevantamiento?, fecha: Date, pesoKg: Double?, veredicto: Veredicto?, velocidadMedia: Double? = nil) {
         self.id = id
         self.tipo = tipo
         self.fecha = fecha
         self.pesoKg = pesoKg
         self.veredicto = veredicto
+        self.velocidadMedia = velocidadMedia
     }
 
     init(_ video: Video) {
         let resultado = video.intento.flatMap { ModeloDeResultado(intento: $0) }
-        self.init(id: video.id, tipo: resultado?.tipo, fecha: video.fechaCaptura, pesoKg: video.pesoEnKilos, veredicto: resultado?.veredicto)
+        self.init(
+            id: video.id, tipo: resultado?.tipo, fecha: video.fechaCaptura, pesoKg: video.pesoEnKilos,
+            veredicto: resultado?.veredicto, velocidadMedia: resultado?.velocidad?.mediaConcentrica
+        )
+    }
+
+    /// "80 kg · 0,29 m/s": lo que va debajo del título de la fila (sin la fecha). nil si no hay ninguno de los dos datos.
+    var medidasTexto: String? {
+        let partes = [pesoTexto, velocidadMedia.map(ResumenDeVelocidad.texto)].compactMap { $0 }
+        return partes.isEmpty ? nil : partes.joined(separator: " · ")
     }
 }
 
