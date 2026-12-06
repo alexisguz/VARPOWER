@@ -17,6 +17,7 @@ struct ResultadoView: View {
     @State private var visor: PedidoDeVisor?
     @State private var eligiendoLevantamiento = false
     @State private var cargado = false
+    @State private var exportacion = ModeloDeExportacion()
 
     private struct PedidoDeVisor: Identifiable {
         let id = UUID()
@@ -60,6 +61,7 @@ struct ResultadoView: View {
             }
         }
         .task { cargar() }
+        .exportacionDelAnalisis(exportacion)
         .fullScreenCover(item: $visor) { pedido in
             AnalisisVisualView(video: video, momentoInicial: pedido.momento)
                 .environment(\.managedObjectContext, context)
@@ -83,6 +85,15 @@ struct ResultadoView: View {
                 .foregroundStyle(AppTheme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
+            if videoDelResultado.hayAlgoParaVer {
+                Button { exportar() } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(AppTheme.textPrimary)
+                .accessibilityLabel("Exportar el video con el análisis")
+            }
             Button { dismiss() } label: {
                 Text("Cerrar")
                     .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
@@ -95,15 +106,13 @@ struct ResultadoView: View {
 
     @ViewBuilder
     private func contenido(_ modelo: ModeloDeResultado) -> some View {
-        tarjetaDelVeredicto(modelo)
+        portada(modelo)
+        filaDeMetricas(modelo)
 
         if let explicacion = modelo.explicacion {
             Text(explicacion)
                 .font(.subheadline)
                 .foregroundStyle(AppTheme.textPrimary)
-        }
-        if let velocidad = modelo.velocidad {
-            tarjetaDeVelocidad(velocidad)
         }
         if !modelo.avisos.isEmpty {
             tarjetaDeAvisos(modelo.avisos)
@@ -131,6 +140,96 @@ struct ResultadoView: View {
         }
     }
 
+    /// La portada: un cuadro del video (que abre el análisis) con el veredicto encima.
+    private func portada(_ modelo: ModeloDeResultado) -> some View {
+        let hayVideo = videoDelResultado.hayAlgoParaVer
+        let colorDelVeredicto = color(modelo.veredicto)
+        return VStack(spacing: 0) {
+            ZStack(alignment: .bottomLeading) {
+                MiniaturaDelVideo(url: VideoService(context: context).urlDelArchivo(de: video), instante: min(max(video.duracionSegundos / 2, 0), 3))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 220)
+                    .clipped()
+                    .overlay(LinearGradient(colors: [.clear, .black.opacity(0.75)], startPoint: .center, endPoint: .bottom))
+                if hayVideo {
+                    Image(systemName: "play.fill")
+                        .font(.title2)
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .frame(width: 64, height: 64)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityHidden(true)
+                }
+                HStack(spacing: 8) {
+                    Image(systemName: modelo.nombreDelIcono)
+                        .font(.title3.weight(.semibold))
+                        .accessibilityHidden(true)
+                    Text(modelo.titulo)
+                        .font(.title3.weight(.bold))
+                }
+                .foregroundStyle(.black)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+                .background(colorDelVeredicto, in: Capsule())
+                .padding(12)
+            }
+            .frame(height: 220)
+            .contentShape(Rectangle())
+            .onTapGesture { if hayVideo { ejecutar(.verVideo) } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(modelo.titulo). \(modelo.tipo.nombre)")
+            .accessibilityHint(hayVideo ? "Abre el video con el análisis" : "")
+            .accessibilityAddTraits(hayVideo ? .isButton : [])
+
+            HStack {
+                Text(modelo.tipo.nombre)
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                Text(modelo.fecha.formatted(.dateTime.day().month(.abbreviated).year()))
+                    .font(.subheadline)
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+            .padding(14)
+            .accessibilityElement(children: .combine)
+        }
+        .background(AppTheme.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(colorDelVeredicto.opacity(0.7), lineWidth: 1.5))
+    }
+
+    /// Peso, velocidad y duración de la subida, de un vistazo (como en la app de referencia).
+    @ViewBuilder
+    private func filaDeMetricas(_ modelo: ModeloDeResultado) -> some View {
+        let peso = video.pesoEnKilos
+        if peso != nil || modelo.velocidad != nil {
+            HStack(spacing: 0) {
+                if let peso {
+                    MetricaDelResultado(valor: Self.numero(peso, decimales: peso == peso.rounded() ? 0 : 1), unidad: "kg", rotulo: "Peso")
+                }
+                if let velocidad = modelo.velocidad {
+                    if peso != nil { Divider().frame(height: 32).overlay(AppTheme.textSecondary.opacity(0.3)) }
+                    MetricaDelResultado(valor: Self.numero(velocidad.mediaConcentrica, decimales: 2), unidad: "m/s", rotulo: "Media")
+                    if let pico = velocidad.pico {
+                        Divider().frame(height: 32).overlay(AppTheme.textSecondary.opacity(0.3))
+                        MetricaDelResultado(valor: Self.numero(pico, decimales: 2), unidad: "m/s", rotulo: "Pico")
+                    }
+                    if let duracion = velocidad.duracionConcentrica {
+                        Divider().frame(height: 32).overlay(AppTheme.textSecondary.opacity(0.3))
+                        MetricaDelResultado(valor: Self.numero(duracion, decimales: 2), unidad: "s", rotulo: "Subida")
+                    }
+                }
+            }
+            .padding(.vertical, 14)
+            .background(AppTheme.cardBackground)
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private static func numero(_ valor: Double, decimales: Int) -> String {
+        String(format: "%.\(decimales)f", valor).replacingOccurrences(of: ".", with: ",")
+    }
+
     private func tarjetaDelVeredicto(_ modelo: ModeloDeResultado) -> some View {
         HStack(spacing: 12) {
             Image(systemName: modelo.nombreDelIcono)
@@ -152,33 +251,6 @@ struct ResultadoView: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(color(modelo.veredicto), lineWidth: 2))
         .accessibilityElement(children: .combine)
-    }
-
-    /// La velocidad media de la subida (de la posición más baja al bloqueo), y su pico y duración si se guardaron.
-    private func tarjetaDeVelocidad(_ velocidad: ResumenDeVelocidad) -> some View {
-        tarjeta {
-            encabezadoDeTarjeta("Velocidad de la barra", icono: "speedometer", color: AppTheme.textoDeAcento)
-            HStack(alignment: .firstTextBaseline, spacing: 16) {
-                dato(velocidad.textoDeLaMedia, "media de la subida", destacado: true)
-                if let pico = velocidad.pico { dato(ResumenDeVelocidad.texto(pico), "pico") }
-                if let duracion = velocidad.duracionConcentrica {
-                    dato(String(format: "%.2f s", duracion).replacingOccurrences(of: ".", with: ","), "hasta el bloqueo")
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func dato(_ valor: String, _ rotulo: String, destacado: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(valor)
-                .font(destacado ? .title2.bold() : .headline)
-                .monospacedDigit()
-                .foregroundStyle(AppTheme.textPrimary)
-            Text(rotulo)
-                .font(.caption)
-                .foregroundStyle(AppTheme.textSecondary)
-        }
     }
 
     private func tarjetaDeAvisos(_ avisos: [String]) -> some View {
@@ -352,6 +424,11 @@ struct ResultadoView: View {
         case .verVideo: visor = PedidoDeVisor(momento: nil)
         case .volverAAnalizar: eligiendoLevantamiento = true
         }
+    }
+
+    private func exportar() {
+        let servicio = VideoService(context: context)
+        exportacion.exportar(video: video, directorio: servicio.directorio, url: servicio.urlDelArchivo(de: video), fuente: nil)
     }
 
     private func cargar() {

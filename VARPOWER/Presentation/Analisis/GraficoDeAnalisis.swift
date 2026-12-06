@@ -4,13 +4,17 @@ import SwiftUI
 /// las marcas (fondo, rebote...) y la posición actual del video. Arrastrar el dedo mueve el video.
 struct GraficoDeAnalisis: View {
     let modelo: any DatosDelGrafico
-    let reproductor: ReproductorDeAnalisis
+    /// Instante actual del video, la duración del video completo y qué hacer cuando se toca o arrastra la curva.
+    let tiempo: TimeInterval
+    let duracionDelVideo: TimeInterval
+    let alMover: (TimeInterval) -> Void
+    /// Cuánto tapa el fondo del gráfico (1 = opaco). Sobre el video a pantalla completa se usa menos, para ver lo que hay detrás.
+    var opacidadDelFondo: Double = 1
 
     var body: some View {
-        let tiempo = reproductor.tiempo
         let rango = modelo.rango
         // Con recorte el eje va de un borde al otro del fragmento; sin recorte, abarca el video entero.
-        let fragmento = FragmentoDeVideo(rango: rango, duracionDelVideo: rango == nil ? max(reproductor.duracion, modelo.duracion) : modelo.duracion)
+        let fragmento = FragmentoDeVideo(rango: rango, duracionDelVideo: rango == nil ? max(duracionDelVideo, modelo.duracion) : modelo.duracion)
 
         VStack(spacing: 4) {
             HStack {
@@ -56,13 +60,13 @@ struct GraficoDeAnalisis: View {
                     cursor.addLine(to: CGPoint(x: xActual, y: tamaño.height))
                     contexto.stroke(cursor, with: .color(.yellow), style: StrokeStyle(lineWidth: 2))
                 }
-                .background(AppTheme.cardBackground)
+                .background(AppTheme.cardBackground.opacity(opacidadDelFondo))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(alignment: .topLeading) { etiquetasDeMarcas(geometria: geometria) }
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
-                        .onChanged { valor in reproductor.ir(a: geometria.tiempo(paraX: valor.location.x)) }
+                        .onChanged { valor in alMover(geometria.tiempo(paraX: valor.location.x)) }
                 )
             }
 
