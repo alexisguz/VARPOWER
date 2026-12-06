@@ -65,6 +65,9 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
 
     private func configurar(conAudio: Bool) {
         guard !configurada else { return }
+        // La sesión de captura no debe tomar el audio de la app por su cuenta: eso corta la música del atleta.
+        sesion.automaticallyConfiguresApplicationAudioSession = false
+        if conAudio { AudioDeLaApp.paraGrabar() } else { AudioDeLaApp.paraReproducir() }
         guard let camara = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               let entrada = try? AVCaptureDeviceInput(device: camara) else { return }
         sesion.beginConfiguration()
@@ -174,7 +177,10 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
     }
 
     func detenerSesion() {
-        cola.async { if self.sesion.isRunning { self.sesion.stopRunning() } }
+        cola.async {
+            if self.sesion.isRunning { self.sesion.stopRunning() }
+            AudioDeLaApp.paraReproducir()
+        }
     }
 
     func empezarAGrabar() {

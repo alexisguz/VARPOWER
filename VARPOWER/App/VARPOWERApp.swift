@@ -5,6 +5,10 @@ import CoreData
 struct VARPOWERApp: App {
     let persistenceController = PersistenceController.shared
 
+    init() {
+        AudioDeLaApp.paraReproducir()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
