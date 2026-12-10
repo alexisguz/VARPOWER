@@ -31,6 +31,7 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
     private var configurada = false
     private var entradaDeVideo: AVCaptureDeviceInput?
     private var fpsElegidos: Double = 30
+    private var conMicrofono = false
 
     /// Cuadros por segundo con que se está grabando (los del formato elegido para la cámara en uso).
     var cuadrosPorSegundo: Double { cola.sync { fpsElegidos } }
@@ -67,6 +68,7 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
         guard !configurada else { return }
         // La sesión de captura no debe tomar el audio de la app por su cuenta: eso corta la música del atleta.
         sesion.automaticallyConfiguresApplicationAudioSession = false
+        conMicrofono = conAudio
         if conAudio { AudioDeLaApp.paraGrabar() } else { AudioDeLaApp.paraReproducir() }
         guard let camara = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               let entrada = try? AVCaptureDeviceInput(device: camara) else { return }
@@ -174,6 +176,24 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
 
     func iniciar() {
         cola.async { if !self.sesion.isRunning { self.sesion.startRunning() } }
+    }
+
+    /// Libera la cámara para el modo guiado y espera a que la sesión haya parado.
+    func pausar() async {
+        await withCheckedContinuation { continuacion in
+            cola.async {
+                if self.sesion.isRunning { self.sesion.stopRunning() }
+                continuacion.resume()
+            }
+        }
+    }
+
+    /// Vuelve del modo guiado: recupera el audio para grabar y arranca la sesión.
+    func reanudar() {
+        cola.async {
+            if self.conMicrofono { AudioDeLaApp.paraGrabar() }
+            if !self.sesion.isRunning { self.sesion.startRunning() }
+        }
     }
 
     func detenerSesion() {
