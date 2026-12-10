@@ -7,6 +7,9 @@ struct CapturaView: View {
     let alCerrar: () -> Void
 
     @State private var modelo = ModeloDeCaptura()
+    @State private var enModoGuiado = false
+    /// Solo al salir del modo guiado con la X: si se grabó, esta pantalla también se cierra.
+    @State private var volverALaCamara = false
     @Environment(\.openURL) private var abrirURL
 
     var body: some View {
@@ -47,6 +50,18 @@ struct CapturaView: View {
             UIApplication.shared.isIdleTimerDisabled = false
             modelo.cerrar()
         }
+        .fullScreenCover(isPresented: $enModoGuiado, onDismiss: {
+            if volverALaCamara { modelo.camara.reanudar() }
+            volverALaCamara = false
+        }) {
+            ModoGuiadoView(
+                alGrabar: alGrabar,
+                alCerrar: {
+                    volverALaCamara = true
+                    enModoGuiado = false
+                }
+            )
+        }
         .alert("No se pudo grabar", isPresented: Binding(
             get: { modelo.mensajeDeError != nil },
             set: { if !$0 { modelo.mensajeDeError = nil } }
@@ -72,10 +87,32 @@ struct CapturaView: View {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
                 }
+                if modelo.control.fase == .listo && CamaraGuiada.disponible {
+                    botonDeModoGuiado
+                }
                 selectorDeLentes
                 barraInferior
             }
         }
+    }
+
+    /// Entra al modo con realidad aumentada, que comprueba que se detecte al atleta.
+    private var botonDeModoGuiado: some View {
+        Button {
+            Task {
+                await modelo.camara.pausar()
+                enModoGuiado = true
+            }
+        } label: {
+            Label("Modo guiado (AR)", systemImage: "arkit")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(.black.opacity(0.6), in: Capsule())
+                .overlay(Capsule().strokeBorder(.white.opacity(0.6), lineWidth: 1.5))
+        }
+        .padding(.bottom, 8)
     }
 
     /// El aviso de antes de grabar: sin cámara fija, el recorrido y la velocidad de la barra no valen.
