@@ -32,8 +32,10 @@ nonisolated final class CamaraGuiada: NSObject, ARSessionDelegate, @unchecked Se
     /// Cuadros por segundo del formato elegido (60 si el iPhone lo permite).
     static var formato: ARConfiguration.VideoFormat? {
         let formatos = ARWorldTrackingConfiguration.supportedVideoFormats
-        // 4:3 hasta 1920 de ancho: más resolución no mejora la detección y pesa más.
-        let candidatos = formatos.filter { $0.imageResolution.width <= 1920 }
+        // 16:9 como la cámara normal, hasta 1920 de ancho (más resolución no mejora la detección y pesa más).
+        let candidatos = formatos.filter {
+            $0.imageResolution.width <= 1920 && $0.imageResolution.width * 9 == $0.imageResolution.height * 16
+        }
         return candidatos.max { a, b in
             (a.framesPerSecond, a.imageResolution.height) < (b.framesPerSecond, b.imageResolution.height)
         } ?? formatos.first

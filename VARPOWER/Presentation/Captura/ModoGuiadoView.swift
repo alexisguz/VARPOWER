@@ -39,18 +39,22 @@ struct ModoGuiadoView: View {
     private var contenido: some View {
         VStack(spacing: 8) {
             barraSuperior
-            // La imagen se muestra entera (3:4): lo que se ve es lo que se graba.
+            // La imagen se muestra entera (9:16): lo que se ve es lo que se graba. Los controles van encima.
             VistaAR(sesion: modelo.camara.sesion) { modelo.ubicarMarca(en: $0) }
                 .overlay { esqueleto }
                 .overlay(alignment: .top) { aviso.padding(8) }
-                .overlay(alignment: .bottom) { distancia.padding(8) }
-                .aspectRatio(3 / 4, contentMode: .fit)
+                .aspectRatio(9 / 16, contentMode: .fit)
                 .clipped()
-            Spacer(minLength: 0)
-            selectorDeLevantamiento
-            botonDeGrabar
+                .frame(maxHeight: .infinity, alignment: .top)
         }
-        .padding(.bottom, 12)
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                distancia
+                selectorDeLevantamiento
+                botonDeGrabar
+            }
+            .padding(.bottom, 12)
+        }
     }
 
     private var esqueleto: some View {
@@ -142,6 +146,7 @@ struct ModoGuiadoView: View {
         }
         .pickerStyle(.segmented)
         .colorScheme(.dark)
+        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
         .padding(.horizontal, 16)
         .disabled(modelo.control.estaGrabando)
     }
