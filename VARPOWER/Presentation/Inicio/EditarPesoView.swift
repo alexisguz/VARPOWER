@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Corregir (o agregar) los kilos de un video que ya está en la lista.
 struct EditarPesoView: View {
     let pesoActual: Double?
     let onGuardar: (Double) -> Void

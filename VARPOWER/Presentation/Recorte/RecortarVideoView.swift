@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// El atleta saca a mano lo que sobra del video (caminar hasta la barra, acomodarse, guardar el celular).
-/// Dentro del tramo que elige, el análisis detecta solo dónde empieza y termina el levantamiento.
 struct RecortarVideoView: View {
     let url: URL
     let titulo: String
@@ -63,15 +61,12 @@ struct RecortarVideoView: View {
         }
         .onDisappear { reproductor?.detener() }
         .onChange(of: reproductor?.tiempo) { _, tiempo in
-            // La vista previa se detiene al llegar al final del tramo elegido.
             if let reproductor, let tiempo, reproductor.estaReproduciendo, tiempo >= seleccion.fin {
                 reproductor.reproducirOPausar()
                 reproductor.ir(a: seleccion.fin)
             }
         }
     }
-
-    // MARK: - Partes
 
     private func controles(_ reproductor: ReproductorDeAnalisis) -> some View {
         HStack {
@@ -96,7 +91,6 @@ struct RecortarVideoView: View {
 
     private func barra(_ reproductor: ReproductorDeAnalisis) -> some View {
         GeometryReader { geo in
-            // Las manijas tienen ancho: la escala de tiempo va entre sus centros.
             let margen: CGFloat = 14
             let ancho = max(geo.size.width - margen * 2, 1)
             let desde = margen + seleccion.posicion(de: seleccion.inicio, ancho: ancho)
@@ -121,8 +115,6 @@ struct RecortarVideoView: View {
                 manija("chevron.compact.right", nombre: "Final del tramo", valor: seleccion.fin, manija: .fin, reproductor: reproductor)
                     .offset(x: hasta - margen)
             }
-            // El área que responde al dedo tiene que ocupar todo el ancho: `offset` no agranda el ZStack, y sin
-            // esto la manija derecha quedaría dibujada fuera de ella.
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .gesture(
@@ -131,7 +123,6 @@ struct RecortarVideoView: View {
                         if reproductor.estaReproduciendo { reproductor.reproducirOPausar() }
                         let activa = manijaActiva ?? seleccion.manijaCercana(a: seleccion.tiempo(enLaPosicion: valor.startLocation.x - margen, ancho: ancho))
                         manijaActiva = activa
-                        // Un toque suelto no mueve nada: solo muestra el cuadro de esa manija.
                         if abs(valor.translation.width) > 2 {
                             seleccion.mover(activa, a: seleccion.tiempo(enLaPosicion: valor.location.x - margen, ancho: ancho))
                         }
@@ -143,7 +134,6 @@ struct RecortarVideoView: View {
         .frame(height: 52)
     }
 
-    /// Para VoiceOver la manija se ajusta de a medio segundo (deslizar hacia arriba o abajo con un dedo).
     private func manija(_ icono: String, nombre: String, valor: TimeInterval, manija: SeleccionDeRecorte.Manija, reproductor: ReproductorDeAnalisis) -> some View {
         RoundedRectangle(cornerRadius: 6)
             .fill(AppTheme.botonPrincipal)

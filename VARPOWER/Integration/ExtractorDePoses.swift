@@ -25,43 +25,25 @@ enum ErrorDeExtraccion: LocalizedError {
     }
 }
 
-/// Recorre un video y devuelve las articulaciones detectadas en cada cuadro.
-/// Es un protocolo para poder reemplazarlo en los tests (no hay personas en los videos de prueba).
 nonisolated protocol ExtractorDePoses {
-    /// - Parameter rango: Segundos del video que se analizan (el recorte manual del atleta); nil = todo el video.
-    ///   Los timestamps de las muestras siempre son relativos al inicio del video completo.
     func extraer(de url: URL, fpsMaximo: Double, rango: ClosedRange<TimeInterval>?) async throws -> ExtraccionDePoses
 }
 
-/// Detecta personas en un cuadro. Separado del lector de video para poder probar la lectura
-/// (cuadros, tiempos, muestreo) sin Vision, que no funciona en el simulador de iOS.
 nonisolated protocol DetectorDePose {
-    /// Una entrada por persona detectada, con sus articulaciones.
     func detectar(en cuadro: CMSampleBuffer, orientacion: CGImagePropertyOrientation) throws -> [[VNHumanBodyPoseObservation.JointName: PuntoDetectado]]
 
-    /// Decide si conviene girar la imagen antes de pasarla por Vision (ver `GiroAdicional`).
     func elegirGiro(para url: URL, rango: ClosedRange<TimeInterval>?) async -> GiroAdicional
 }
 
 extension DetectorDePose {
-    /// Por defecto no se gira nada (los detectores falsos de los tests no lo necesitan).
     func elegirGiro(para url: URL, rango: ClosedRange<TimeInterval>?) async -> GiroAdicional { .ninguno }
 }
 
-/// Giro de 90° que se le aplica a la imagen ANTES de pasarla por Vision.
-///
-/// Vision se entrena sobre todo con personas de pie. Un atleta acostado en el banco queda casi sin detectar
-/// (confianza ~0.15 en hombros y caderas); girando la imagen 90° para que quede "parado" la confianza sube a ~0.6.
-/// Las posiciones que devuelve Vision están en la imagen girada, así que `devolver` las lleva de vuelta al
-/// encuadre original: para el resto de la app el video nunca se giró.
 nonisolated enum GiroAdicional: Equatable, CaseIterable {
     case ninguno
-    /// Gira la imagen 90° en sentido antihorario (un atleta acostado con la cabeza a la derecha queda de pie).
     case antihorario
-    /// Gira la imagen 90° en sentido horario (cabeza a la izquierda).
     case horario
 
-    /// Orientación final para Vision: la del video (`base`) más este giro.
     func orientacion(sobre base: CGImagePropertyOrientation) -> CGImagePropertyOrientation {
         let cuartosBase: Int
         switch base {
@@ -84,7 +66,6 @@ nonisolated enum GiroAdicional: Equatable, CaseIterable {
         }
     }
 
-    /// Pasa un punto normalizado de Vision (origen abajo a la izquierda) de la imagen girada a la original.
     func devolver(_ punto: CGPoint) -> CGPoint {
         switch self {
         case .ninguno: return punto
@@ -93,8 +74,6 @@ nonisolated enum GiroAdicional: Equatable, CaseIterable {
         }
     }
 
-    /// Elige el giro a partir del puntaje medio de cada uno (suma de confianzas de hombros, codos, muñecas y
-    /// caderas). Solo se gira si mejora claramente: sin giro es lo normal y no hay por qué arriesgarse.
     static func elegir(puntajes: [GiroAdicional: Double], mejoraMinima: Double = 1.25) -> GiroAdicional {
         let sinGiro = puntajes[.ninguno] ?? 0
         guard let mejor = puntajes.filter({ $0.key != .ninguno }).max(by: { $0.value < $1.value }) else { return .ninguno }
@@ -102,8 +81,6 @@ nonisolated enum GiroAdicional: Equatable, CaseIterable {
     }
 }
 
-/// Detector real: `VNDetectHumanBodyPoseRequest`. Solo funciona en un dispositivo físico: en el
-/// simulador Vision responde "Unable to setup request in VNDetectHumanBodyPoseRequest".
 nonisolated struct DetectorVision: DetectorDePose {
     func detectar(en cuadro: CMSampleBuffer, orientacion: CGImagePropertyOrientation) throws -> [[VNHumanBodyPoseObservation.JointName: PuntoDetectado]] {
         let solicitud = VNDetectHumanBodyPoseRequest()
@@ -115,7 +92,6 @@ nonisolated struct DetectorVision: DetectorDePose {
         return (solicitud.results ?? []).map(ExtractorVision.articulaciones(de:))
     }
 
-    /// Prueba unos cuadros repartidos por el video con cada giro y se queda con el que mejor ve el torso.
     func elegirGiro(para url: URL, rango: ClosedRange<TimeInterval>?) async -> GiroAdicional {
         let asset = AVURLAsset(url: url)
         guard let duracion = try? await asset.load(.duration).seconds, duracion.isFinite, duracion > 0 else { return .ninguno }
@@ -124,9 +100,7 @@ nonisolated struct DetectorVision: DetectorDePose {
         guard hasta > desde else { return .ninguno }
 
         let generador = AVAssetImageGenerator(asset: asset)
-        generador.appliesPreferredTrackTransform = true   // imágenes ya derechas, tal como se ven
-        // Sin esto el generador devuelve el cuadro clave más cercano (puede haber uno cada varios segundos) y los
-        // cuadros de prueba se repetirían.
+        generador.appliesPreferredTrackTransform = true
         generador.requestedTimeToleranceBefore = .zero
         generador.requestedTimeToleranceAfter = .zero
         generador.maximumSize = CGSize(width: 1280, height: 1280)
@@ -152,8 +126,6 @@ nonisolated struct DetectorVision: DetectorDePose {
     }
 }
 
-/// Implementación real con AVFoundation (lectura cuadro a cuadro) y Vision (`VNDetectHumanBodyPoseRequest`).
-/// Todo corre on-device, sin red.
 nonisolated struct ExtractorVision: ExtractorDePoses {
     let detector: any DetectorDePose
 
@@ -161,17 +133,13 @@ nonisolated struct ExtractorVision: ExtractorDePoses {
         self.detector = detector ?? DetectorVision()
     }
 
-    /// `@concurrent`: la lectura y la detección son pesadas y no deben correr en el hilo principal.
     @concurrent
     func extraer(de url: URL, fpsMaximo: Double, rango: ClosedRange<TimeInterval>?) async throws -> ExtraccionDePoses {
         let asset = AVURLAsset(url: url)
         guard let pista = try await asset.loadTracks(withMediaType: .video).first else {
             throw ErrorDeExtraccion.sinPistaDeVideo
         }
-        // Los videos de iPhone grabados en vertical se guardan "acostados" con una transformación.
-        // Hay que decirle a Vision cómo está girada la imagen para que detecte al atleta parado.
         let orientacionDelVideo = Self.orientacion(de: try await pista.load(.preferredTransform))
-        // Si el atleta está acostado (press de banca), se gira la imagen para que Vision lo vea "parado".
         let giro = await detector.elegirGiro(para: url, rango: rango)
         let orientacion = giro.orientacion(sobre: orientacionDelVideo)
 
@@ -197,7 +165,6 @@ nonisolated struct ExtractorVision: ExtractorDePoses {
             let origen = inicio ?? instante
             inicio = origen
             let timestamp = instante - origen
-            // Fuera del rango pedido no se gasta Vision: antes del inicio se salta, después del fin se termina.
             if let rango {
                 if timestamp < rango.lowerBound { continue }
                 if timestamp > rango.upperBound { break }
@@ -217,9 +184,6 @@ nonisolated struct ExtractorVision: ExtractorDePoses {
         return ExtraccionDePoses(muestras: muestras, cuadrosAnalizados: analizados)
     }
 
-    // MARK: - Partes puras (testeables sin Vision ni video)
-
-    /// Puntos de interés de una observación de Vision (solo las 12 articulaciones que usa el motor).
     static func articulaciones(de observacion: VNHumanBodyPoseObservation) -> [VNHumanBodyPoseObservation.JointName: PuntoDetectado] {
         var resultado: [VNHumanBodyPoseObservation.JointName: PuntoDetectado] = [:]
         for (nombreVision, _) in TraductorDePose.correspondencias {
@@ -229,8 +193,6 @@ nonisolated struct ExtractorVision: ExtractorDePoses {
         return resultado
     }
 
-    /// Si Vision detecta a varias personas (público, otro atleta al fondo), se toma a la más
-    /// "completa": la de mayor suma de confianzas. Se asume que el atleta es quien está en primer plano.
     static func elegirAtleta(
         entre candidatos: [[VNHumanBodyPoseObservation.JointName: PuntoDetectado]]
     ) -> [VNHumanBodyPoseObservation.JointName: PuntoDetectado]? {
@@ -241,11 +203,10 @@ nonisolated struct ExtractorVision: ExtractorDePoses {
         return mejor
     }
 
-    /// Orientación de la imagen según la transformación de la pista de video.
     static func orientacion(de transformacion: CGAffineTransform) -> CGImagePropertyOrientation {
         switch (Int(transformacion.a.rounded()), Int(transformacion.b.rounded()),
                 Int(transformacion.c.rounded()), Int(transformacion.d.rounded())) {
-        case (0, 1, -1, 0): return .right   // vertical, el caso normal de un iPhone
+        case (0, 1, -1, 0): return .right
         case (0, -1, 1, 0): return .left
         case (-1, 0, 0, -1): return .down
         default: return .up

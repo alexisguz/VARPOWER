@@ -47,7 +47,7 @@ struct EncuadreDelAtletaTests {
         #expect(estable.actual == .sinAtleta)
         estable.recibir(.completo)
         #expect(estable.actual == .completo)
-        estable.recibir(.sinAtleta)   // un cuadro suelto no cambia el aviso
+        estable.recibir(.sinAtleta)
         estable.recibir(.completo)
         #expect(estable.actual == .completo)
     }

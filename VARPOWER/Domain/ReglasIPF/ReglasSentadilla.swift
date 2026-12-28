@@ -1,8 +1,6 @@
 import Foundation
 import CoreGraphics
 
-// MARK: - HU-004: Validación de sentadilla
-
 func validarSentadilla(_ secuencia: [Fotograma]) -> ResultadoValidacion {
     ResultadoValidacion(reglas: [
         EvaluacionDeRegla(.profundidad, verificacion: verificarProfundidad(secuencia)),
@@ -10,9 +8,6 @@ func validarSentadilla(_ secuencia: [Fotograma]) -> ResultadoValidacion {
     ])
 }
 
-/// La cadera debe quedar, en algún momento del intento, por debajo del borde
-/// superior de la rodilla. Basta con que un lado lo confirme (el otro puede
-/// estar tapado por la barra o el propio cuerpo).
 func verificarProfundidad(_ secuencia: [Fotograma]) -> ViolacionRegla? {
     let serieCadera = extraerSerie(secuencia) { puntoBilateral($0, izquierda: .caderaIzquierda, derecha: .caderaDerecha) }
 
@@ -35,10 +30,6 @@ func verificarProfundidad(_ secuencia: [Fotograma]) -> ViolacionRegla? {
     return .profundidadInsuficiente(deficit: menorDeficit)
 }
 
-/// Distancia vertical entre la cadera y la rodilla, normalizada por la escala
-/// corporal. Negativa = la cadera quedó por DEBAJO de la rodilla (profundidad ok);
-/// positiva = le faltó bajar esa fracción de la escala. nil si falta algún punto.
-/// (Coordenadas Vision: Y crece hacia arriba, ver `estaPorDebajoDe`.)
 private func deficitProfundidad(
     _ fotograma: Fotograma,
     cadera: NombreArticulacion,
@@ -49,22 +40,13 @@ private func deficitProfundidad(
     return Double(pCadera.y - pRodilla.y) / escala
 }
 
-/// Cuánto bajó la cadera de nuevo después del fondo, medido sobre la curva suavizada.
 struct MedicionDeRebote: Equatable {
-    /// Mayor bajada, en escalas corporales, desde el punto más alto alcanzado DESPUÉS del fondo.
     let peorCaida: Double
     let tiempoDeLaCaida: TimeInterval
     let tiempoDelFondo: TimeInterval
-    /// Cuándo la cadera volvió a la altura de pie (fin del ascenso). nil si el video termina antes.
     let tiempoDelRetorno: TimeInterval?
 }
 
-/// Mide el rebote en la cadera. Es más robusta que comparar cuadro contra cuadro:
-///  1. Suaviza la curva con una mediana corta (ignora el temblor de Vision y los cuadros sueltos erróneos).
-///  2. Mide la bajada desde el punto más alto alcanzado después del fondo (no entre dos cuadros seguidos),
-///     así una bajada real se detecta aunque ocurra de a poco.
-///  3. Solo mira el ASCENSO: desde el fondo hasta que la cadera vuelve a la altura de pie. Lo que pasa
-///     después (balanceo, dar un paso) ya no es parte del levantamiento.
 func medirReboteDeLaCadera(
     _ secuencia: [Fotograma],
     ventanaDeSuavizado: TimeInterval = 0.12,
@@ -88,7 +70,6 @@ func medirReboteDeLaCadera(
     let recorrido = referencia - curva[fondo]
     guard recorrido > 0 else { return nil }
 
-    // Fin del ascenso: el primer cuadro después del fondo que vuelve a la banda de pie.
     let umbralDePie = referencia - bandaDeReposo * recorrido
     let retorno = curva.indices.first { $0 > fondo && curva[$0] >= umbralDePie }
     let ultimo = retorno ?? (curva.count - 1)
@@ -113,9 +94,6 @@ func medirReboteDeLaCadera(
     )
 }
 
-/// Después de llegar al punto más bajo, la cadera no debería volver a bajar mientras el atleta sube:
-/// eso es un rebote (o doble rebote) en el fondo. La tolerancia (5% de la distancia hombro-cadera)
-/// es una estimación a calibrar con más video real.
 func verificarRebote(_ secuencia: [Fotograma], toleranciaRebote: Double = 0.05) -> ViolacionRegla? {
     guard let medicion = medirReboteDeLaCadera(secuencia) else { return .datosInsuficientes }
     return medicion.peorCaida > toleranciaRebote ? .reboteEnFondo : nil

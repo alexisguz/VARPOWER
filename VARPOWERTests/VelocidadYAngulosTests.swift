@@ -4,9 +4,6 @@ import Foundation
 import Testing
 @testable import VARPOWER
 
-// MARK: - Datos sintéticos
-
-/// Un tramo de la trayectoria del disco: dura `duracion` segundos y va de `desde` a `hasta` (altura normalizada) a velocidad constante.
 private struct Tramo {
     let duracion: TimeInterval
     let desde: Double
@@ -15,7 +12,6 @@ private struct Tramo {
     static func quieto(_ duracion: TimeInterval, en altura: Double) -> Tramo { Tramo(duracion: duracion, desde: altura, hasta: altura) }
 }
 
-/// El centro del disco cuadro a cuadro, tal como lo entregaría el seguidor.
 private func trayectoria(_ tramos: [Tramo], fps: Double = 60, desde inicio: TimeInterval = 0, confianza: Double = 1) -> [PosicionSeguida] {
     var posiciones: [PosicionSeguida] = []
     var t = inicio
@@ -33,7 +29,6 @@ private func trayectoria(_ tramos: [Tramo], fps: Double = 60, desde inicio: Time
     return posiciones
 }
 
-/// Diámetro del disco en la imagen: 0,1 del alto. Con 0,45 m reales, 1 unidad de altura = 4,5 m.
 private let diametro = 0.1
 private let metrosPorUnidad = 0.45 / 0.1
 
@@ -41,7 +36,6 @@ private let metrosPorUnidad = 0.45 / 0.1
 @Suite("Velocidad de la barra")
 struct VelocidadDeLaBarraTests {
 
-    // Peso muerto: quieto en el piso, sube 0,15 (0,675 m) en 1,5 s, bloquea y baja.
     private var pesoMuerto: [PosicionSeguida] {
         trayectoria([.quieto(1, en: 0.20), Tramo(duracion: 1.5, desde: 0.20, hasta: 0.35), .quieto(0.5, en: 0.35),
                      Tramo(duracion: 1.5, desde: 0.35, hasta: 0.20), .quieto(0.5, en: 0.20)])
@@ -51,11 +45,9 @@ struct VelocidadDeLaBarraTests {
     func pesoMuertoMediaConcentrica() throws {
         let velocidad = try #require(MedidorDeVelocidad.medir(.pesoMuerto, posiciones: pesoMuerto, diametro: diametro))
 
-        // 0,675 m en 1,5 s = 0,45 m/s.
         #expect(abs(velocidad.mediaConcentrica - 0.45) < 0.03)
         #expect(velocidad.pico >= velocidad.mediaConcentrica)
         #expect(velocidad.pico < 0.55)
-        // La subida arranca cuando la barra despega (a los 1,0 s) y termina al bloquear (a los 2,5 s).
         #expect(abs(velocidad.inicio - 1.0) < 0.2)
         #expect(abs(velocidad.fin - 2.5) < 0.1)
         #expect(abs(velocidad.recorrido - 0.675) < 0.07)
@@ -68,7 +60,6 @@ struct VelocidadDeLaBarraTests {
 
         let velocidad = try #require(MedidorDeVelocidad.medir(.sentadilla, posiciones: posiciones, diametro: diametro))
 
-        // 0,15 × 4,5 = 0,675 m en 1,0 s.
         #expect(abs(velocidad.mediaConcentrica - 0.675) < 0.05)
         #expect(abs(velocidad.inicio - 1.9) < 0.15)
     }
@@ -80,7 +71,6 @@ struct VelocidadDeLaBarraTests {
 
         let velocidad = try #require(MedidorDeVelocidad.medir(.pressBanca, posiciones: posiciones, diametro: diametro))
 
-        // 0,675 m en 1,2 s = 0,5625 m/s. Si se contara la pausa, daría bastante menos.
         #expect(abs(velocidad.mediaConcentrica - 0.5625) < 0.04)
         #expect(velocidad.inicio > 2.4)
     }
@@ -100,7 +90,6 @@ struct VelocidadDeLaBarraTests {
 
     @Test("Un disco más grande en la imagen (cámara más cerca) da la misma velocidad: la escala sale del disco")
     func escalaDelDisco() throws {
-        // El doble de cerca: el disco ocupa el doble de la imagen y la barra recorre el doble en la imagen.
         let cerca = trayectoria([.quieto(1, en: 0.20), Tramo(duracion: 1.5, desde: 0.20, hasta: 0.50), .quieto(0.5, en: 0.50)])
 
         let velocidad = try #require(MedidorDeVelocidad.medir(.pesoMuerto, posiciones: cerca, diametro: 0.2))
@@ -111,7 +100,6 @@ struct VelocidadDeLaBarraTests {
     @Test("Las posiciones con poca confianza no cuentan")
     func ignoraLasDudosas() throws {
         var posiciones = pesoMuerto
-        // Diez cuadros de la subida donde el seguidor se fue a cualquier lado, pero sabiendo que no estaba seguro.
         for i in 100..<110 {
             let original = posiciones[i]
             posiciones[i] = PosicionSeguida(tiempo: original.tiempo, centroX: 0.9, centroY: 0.95, ancho: 0.06, alto: 0.1, confianza: 0.05)
@@ -154,7 +142,6 @@ struct VelocidadDeLaBarraTests {
 
     @Test("Solo se mide dentro del tramo pedido")
     func tramo() throws {
-        // Dos subidas: una lenta y una rápida. En el tramo de la segunda, se mide la segunda.
         let dos = trayectoria([.quieto(0.5, en: 0.45), Tramo(duracion: 1.0, desde: 0.45, hasta: 0.30), .quieto(0.5, en: 0.30),
                                Tramo(duracion: 3.0, desde: 0.30, hasta: 0.45), .quieto(0.5, en: 0.45),
                                Tramo(duracion: 1.0, desde: 0.45, hasta: 0.30), .quieto(0.5, en: 0.30),
@@ -162,7 +149,6 @@ struct VelocidadDeLaBarraTests {
 
         let segunda = try #require(MedidorDeVelocidad.medir(.sentadilla, posiciones: dos, diametro: diametro, tramo: 5.5...9.5))
 
-        // 0,675 m en 1,0 s
         #expect(abs(segunda.mediaConcentrica - 0.675) < 0.07)
     }
 
@@ -197,7 +183,6 @@ struct VelocidadDeLaBarraTests {
         let modelo = ModeloDeBancaVisual(seguimiento: seguimiento)
         let velocidad = try #require(modelo.disco?.velocidad)
 
-        // Un press de banca va de decenas de cm/s a poco más de 1 m/s.
         #expect(velocidad.mediaConcentrica > 0.05 && velocidad.mediaConcentrica < 1.5)
         #expect(velocidad.pico >= velocidad.mediaConcentrica)
         #expect(velocidad.duracionConcentrica > 0.3 && velocidad.duracionConcentrica < 6)
@@ -205,8 +190,6 @@ struct VelocidadDeLaBarraTests {
         #expect(modelo.resumen.contains("Velocidad media de la subida"))
     }
 }
-
-// MARK: - Ángulos
 
 @MainActor
 @Suite("Ángulos de cadera y rodilla")
@@ -218,8 +201,6 @@ struct AngulosDeLaPiernaTests {
 
     @Test("Los ángulos se corrigen con la proporción del video: un ángulo de 45° se mide como 45°")
     func correccionDeProporcion() throws {
-        // En píxeles: hombro justo arriba de la cadera y rodilla a 45°. Con un video vertical (aspecto 0,5) las
-        // coordenadas normalizadas del eje X salen el doble de grandes.
         let f = fotograma(0, [.hombroIzquierdo: CGPoint(x: 0.5, y: 0.7), .caderaIzquierda: CGPoint(x: 0.5, y: 0.5), .rodillaIzquierda: CGPoint(x: 0.9, y: 0.7)])
 
         let corregido = MedidorDeAngulos.angulos(f, lado: .izquierdo, aspecto: 0.5)
@@ -270,13 +251,11 @@ struct AngulosDeLaPiernaTests {
 
     @Test("La serie suaviza el temblor y se consulta por instante, con tolerancia")
     func serie() throws {
-        // La rodilla se dobla de 180° a 90°, con un cuadro donde Vision se equivoca.
         var fotogramas: [Fotograma] = []
         for i in 0..<30 {
             let t = Double(i) / 30
             let angulo = i < 15 ? 180.0 : 90.0
             let radianes = angulo * .pi / 180
-            // Cadera arriba de la rodilla; el tobillo gira alrededor de la rodilla.
             let tobillo = CGPoint(x: 0.5 + 0.2 * sin(.pi - radianes), y: 0.4 + 0.2 * cos(.pi - radianes) * -1)
             fotogramas.append(fotograma(t, [
                 .hombroIzquierdo: CGPoint(x: 0.5, y: 0.9), .caderaIzquierda: CGPoint(x: 0.5, y: 0.6),
@@ -288,13 +267,11 @@ struct AngulosDeLaPiernaTests {
 
         #expect(serie.lado == .izquierdo)
         let temprano = try #require(serie.angulos(en: 7.0 / 30).rodilla)
-        #expect(abs(temprano - 180) < 1)   // el cuadro mal medido no se nota
-        #expect(serie.angulos(en: 20).rodilla == nil)   // lejos de todo dato
+        #expect(abs(temprano - 180) < 1)
+        #expect(serie.angulos(en: 20).rodilla == nil)
         #expect(serie.angulos(en: 0).cadera != nil)
     }
 }
-
-// MARK: - Marcado del disco
 
 @MainActor
 @Suite("Marcado circular del disco")
@@ -306,7 +283,6 @@ struct MarcadoCircularTests {
     func cuadradoEnPixeles() {
         let caja = GeometriaDeMarcado.cajaCircular(centro: CGPoint(x: 180, y: 320), borde: CGPoint(x: 230, y: 320), en: video)
 
-        // Radio de 50 puntos = 100 de diámetro, tanto de ancho como de alto en píxeles.
         #expect(abs(caja.width * video.width - 100) < 0.001)
         #expect(abs(caja.height * video.height - 100) < 0.001)
         #expect(abs(caja.midX - 0.5) < 0.001)
@@ -318,7 +294,6 @@ struct MarcadoCircularTests {
         let caja = GeometriaDeMarcado.cajaCircular(centro: CGPoint(x: 180, y: 100), borde: CGPoint(x: 180, y: 140), en: video)
 
         #expect(caja.midY > 0.8)
-        // Y vuelve a la pantalla en el mismo lugar.
         let enPantalla = GeometriaDeMarcado.rectangulo(caja, en: video)
         #expect(abs(enPantalla.midY - 100) < 0.001)
         #expect(abs(enPantalla.width - 80) < 0.001)
@@ -330,7 +305,7 @@ struct MarcadoCircularTests {
         let caja = GeometriaDeMarcado.cajaCircular(centro: CGPoint(x: 20, y: 320), borde: CGPoint(x: 220, y: 320), en: video)
 
         #expect(caja.minX >= -0.0001)
-        #expect(abs(caja.width * video.width - 40) < 0.001)   // solo caben 20 puntos de radio
+        #expect(abs(caja.width * video.width - 40) < 0.001)
     }
 
     @Test("Un toque (sin arrastrar) no marca nada: queda demasiado chico")
@@ -359,7 +334,7 @@ struct MarcadoCircularTests {
         }
         let banca = MarcadoDeBanca.para(.pressBanca)
         #expect(banca.pasos == PasoDeMarcado.allCases)
-        #expect(!banca.puedeOmitir)   // sin disco cercano no hay análisis de banca
+        #expect(!banca.puedeOmitir)
     }
 
     @Test("Marcar el disco en sentadilla termina el marcado y da las marcas; omitirlo termina sin ellas")
@@ -398,8 +373,6 @@ struct MarcadoCircularTests {
     }
 }
 
-// MARK: - Cuadros por segundo
-
 @MainActor
 @Suite("Cuadros por segundo del video")
 struct CuadrosDelVideoTests {
@@ -418,8 +391,6 @@ struct CuadrosDelVideoTests {
         #expect(!bueno.detalle.contains("se recomienda"))
     }
 }
-
-// MARK: - Caso de uso completo: guardar la velocidad
 
 @MainActor
 @Suite("Velocidad: análisis completo y guardado", .serialized)
@@ -495,13 +466,11 @@ struct VelocidadGuardadaTests {
     func sentadillaConDisco() async throws {
         let video = try await videoImportado()
         let extractor = ExtractorFalso(extraccion: DatosReales.extraccion(DatosReales.sentadillaValida))
-        // Primero sin disco, para conocer el tramo que encuentra el análisis.
         let sinDisco = AnalizarVideoService(context: context, videoService: videoService, extractor: extractor)
         let tramo = try await sinDisco.analizar(video, tipo: .sentadilla).segmento
         #expect(video.intento?.metricas?.count ?? 0 == 0)
         #expect(!sinDisco.almacenDeDisco.existe(para: video.id))
 
-        // El disco baja al fondo y sube con velocidad constante: 0,30 de alto = 1,35 m (disco de 0,1 de alto = 0,45 m).
         let bajada = tramo.tiempoDelExtremo - tramo.inicio
         let subida = tramo.fin - tramo.tiempoDelExtremo
         let seguimiento = SeguimientoDeBanca(
@@ -522,7 +491,6 @@ struct VelocidadGuardadaTests {
         let guardado = try #require(analizador.almacenDeDisco.cargar(para: video.id))
         #expect(guardado.seguimiento == seguimiento)
 
-        // El visor muestra la misma velocidad que se guardó.
         let modelo = ModeloDeAnalisisVisual(extraccion: DatosReales.extraccion(DatosReales.sentadillaValida), tipo: .sentadilla, seguimientoDelDisco: guardado.seguimiento)
         #expect(modelo.disco?.velocidad == velocidad)
         #expect(modelo.resumen.contains("Velocidad media de la subida"))
@@ -597,7 +565,6 @@ struct VelocidadGuardadaTests {
     }
 }
 
-/// Un seguidor que no puede seguir nada (como Vision en el simulador).
 nonisolated struct SeguidorQueFalla: SeguidorDeBanca {
     func seguir(en url: URL, marcas: MarcasDeBanca, hasta: TimeInterval?, fpsMaximo: Double) async throws -> SeguimientoDeBanca {
         throw ErrorDeSeguimiento.visionNoDisponible("simulado")

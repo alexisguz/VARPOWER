@@ -202,7 +202,7 @@ struct ModeloDeResultadoTests {
             EvaluacionDeRegla(.descensoEnLaSubida, .cumple),
             EvaluacionDeRegla(.gluteosEnBanco, .noEvaluable)
         ])
-        intento.detalle = nil   // como los guardados antes de la versión 3 del modelo
+        intento.detalle = nil
 
         let modelo = try #require(ModeloDeResultado(intento: intento))
 
@@ -290,7 +290,7 @@ struct VideoDelResultadoTests {
     func otroIntento() async throws {
         let video = try await videoAnalizado(DatosRealesBanca.descensoAlSubir)
         let intento = try #require(video.intento)
-        intento.finSegundos += 1   // lo guardado ya no es lo que dio este resultado
+        intento.finSegundos += 1
 
         let encontrado = VideoDelResultado.buscar(para: video, en: videoService.directorio)
 

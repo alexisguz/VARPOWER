@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Pantalla que aparece al abrir la app con la sesión guardada: pide Face ID y entra.
 struct BloqueoView: View {
     let onAutorizado: () -> Void
     let onUsarOtraCuenta: () -> Void

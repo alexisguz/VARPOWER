@@ -1,8 +1,6 @@
 import Foundation
 import Observation
 
-/// El estado y las reglas del registro, sin nada de SwiftUI: qué pasos hay, qué se valida en cada uno
-/// y qué se guarda al final. Los pasos "Mejores levantamientos" y "Sobre vos" se pueden omitir.
 @MainActor
 @Observable
 final class ModeloDeRegistro {
@@ -25,19 +23,15 @@ final class ModeloDeRegistro {
     private(set) var errores: [Campo: String] = [:]
     var errorGeneral: String?
 
-    // Paso 1: datos de acceso
     var nombre = ""
     var apellido = ""
     var email = ""
     var password = ""
 
-    // Paso 2
     var esMujer = false
 
-    // Paso 3
     var fechaDeNacimiento: Date = Calendar.current.date(byAdding: .year, value: -25, to: Date()) ?? Date()
 
-    // Paso 4
     private(set) var unidadDePeso: UnidadDePeso = .kilos
     private(set) var unidadDeAltura: UnidadDeAltura = .centimetros
     var alturaEnCm = 175
@@ -45,25 +39,20 @@ final class ModeloDeRegistro {
     var pulgadas = 9
     var pesoTexto = ""
 
-    // Paso 5
     var sentadillaTexto = ""
     var pesoMuertoTexto = ""
     var bancaTexto = ""
     private(set) var omitioLevantamientos = false
 
-    // Paso 6
     var usuario = ""
     var bio = ""
     var nacionalidad = Pais.predeterminado
     private(set) var omitioSobreMi = false
 
-    // MARK: - Lectura
-
     var numeroDePaso: Int { paso.rawValue + 1 }
     var totalDePasos: Int { Paso.allCases.count }
     var edad: Int { Medidas.edad(nacido: fechaDeNacimiento) }
 
-    /// Los nacidos después de esta fecha son menores de la edad mínima.
     var fechaMaximaDeNacimiento: Date {
         Calendar.current.date(byAdding: .year, value: -Medidas.edadMinima, to: Date()) ?? Date()
     }
@@ -73,10 +62,7 @@ final class ModeloDeRegistro {
 
     func error(de campo: Campo) -> String? { errores[campo] }
 
-    // MARK: - Disponibilidad del nombre de usuario
-
     enum DisponibilidadDeUsuario: Equatable {
-        /// Todavía no hay nada que comprobar (vacío o con requisitos sin cumplir).
         case sinComprobar
         case comprobando
         case disponible
@@ -85,8 +71,6 @@ final class ModeloDeRegistro {
 
     private(set) var disponibilidadDeUsuario: DisponibilidadDeUsuario = .sinComprobar
 
-    /// Mira si el nombre de usuario escrito está libre. Se llama cada vez que cambia; si cambia de nuevo mientras
-    /// espera, la tarea se cancela y no pisa el resultado nuevo.
     func comprobarUsuario(servicio: AuthService) async {
         let nombre = usuario.trimmingCharacters(in: .whitespaces)
         guard ValidationService.isValidUsername(nombre) else {
@@ -94,7 +78,6 @@ final class ModeloDeRegistro {
             return
         }
         disponibilidadDeUsuario = .comprobando
-        // Pequeña espera para no consultar con cada letra que se escribe.
         try? await Task.sleep(for: .milliseconds(400))
         guard !Task.isCancelled else { return }
         let ocupado = (try? servicio.usuarioYaRegistrado(nombre)) ?? false
@@ -102,9 +85,6 @@ final class ModeloDeRegistro {
         disponibilidadDeUsuario = ocupado ? .ocupado : .disponible
     }
 
-    // MARK: - Navegación
-
-    /// Vuelve un paso. Devuelve false si ya estaba en el primero (hay que salir del registro).
     func retroceder() -> Bool {
         errores = [:]
         errorGeneral = nil
@@ -113,7 +93,6 @@ final class ModeloDeRegistro {
         return true
     }
 
-    /// Valida el paso actual y pasa al siguiente. En el último paso crea la cuenta y devuelve el atleta.
     @discardableResult
     func continuar(servicio: AuthService) -> Atleta? {
         errores = [:]
@@ -129,7 +108,6 @@ final class ModeloDeRegistro {
         return seguirOCrearCuenta(servicio: servicio)
     }
 
-    /// Salta el paso opcional actual sin guardar lo que se haya escrito en él.
     @discardableResult
     func omitir(servicio: AuthService) -> Atleta? {
         guard paso.esOmitible else { return nil }
@@ -159,12 +137,8 @@ final class ModeloDeRegistro {
         return crearCuenta(servicio: servicio)
     }
 
-    // MARK: - Cambios mientras se escribe
-
-    /// Saca el error de un campo en cuanto lo que hay escrito ya lo resuelve (la contraseña, apenas cumple todo).
     func revisarCampo(_ campo: Campo) {
         guard errores[campo] != nil else { return }
-        // Si sigue mal, el mensaje se actualiza a lo que falta ahora (no queda uno viejo).
         errores[campo] = mensajeDeError(de: campo)
     }
 
@@ -172,7 +146,6 @@ final class ModeloDeRegistro {
         if bio.count > Self.largoMaximoDeBio { bio = String(bio.prefix(Self.largoMaximoDeBio)) }
     }
 
-    /// Cambia la unidad y convierte lo que ya se escribió, para que el valor siga siendo el mismo.
     func cambiarUnidadDePeso(a nueva: UnidadDePeso) {
         guard nueva != unidadDePeso else { return }
         let anterior = unidadDePeso
@@ -189,7 +162,6 @@ final class ModeloDeRegistro {
         for campo in [Campo.peso, .sentadilla, .pesoMuerto, .banca] { revisarCampo(campo) }
     }
 
-    /// Cambia entre centímetros y pies y pulgadas sin perder la altura elegida.
     func cambiarUnidadDeAltura(a nueva: UnidadDeAltura) {
         guard nueva != unidadDeAltura else { return }
         switch nueva {
@@ -204,8 +176,6 @@ final class ModeloDeRegistro {
         unidadDeAltura = nueva
     }
 
-    // MARK: - Valores finales
-
     var alturaFinalCm: Double {
         switch unidadDeAltura {
         case .centimetros: Double(alturaEnCm)
@@ -217,13 +187,10 @@ final class ModeloDeRegistro {
         Medidas.numero(de: pesoTexto).map { Medidas.kilos(desde: $0, en: unidadDePeso) }
     }
 
-    /// Texto de ayuda con el rango habitual en las dos unidades.
     var ayudaDelRangoDePeso: String {
         let r = Medidas.rangoDePesoCorporalKg
         return "Rango habitual: \(Int(r.lowerBound))–\(Int(r.upperBound)) kg (\(Int((r.lowerBound * Medidas.librasPorKilo).rounded()))–\(Int((r.upperBound * Medidas.librasPorKilo).rounded())) lb)"
     }
-
-    // MARK: - Validación
 
     private func validarPasoActual(servicio: AuthService) -> Bool {
         var nuevos: [Campo: String] = [:]
@@ -232,7 +199,6 @@ final class ModeloDeRegistro {
             for campo in [Campo.nombre, .apellido, .email, .password] {
                 if let mensaje = mensajeDeError(de: campo) { nuevos[campo] = mensaje }
             }
-            // Recién con todo bien escrito se mira si el correo ya tiene cuenta.
             if nuevos.isEmpty, (try? servicio.correoYaRegistrado(email)) == true {
                 nuevos[.email] = AuthError.emailAlreadyRegistered.localizedDescription
             }
@@ -260,7 +226,6 @@ final class ModeloDeRegistro {
         return nuevos.isEmpty && errorGeneral == nil
     }
 
-    /// El mensaje que corresponde hoy a un campo, o nil si está bien. No mira la base de datos.
     private func mensajeDeError(de campo: Campo) -> String? {
         let vacio = "Completá este campo."
         switch campo {
@@ -289,15 +254,12 @@ final class ModeloDeRegistro {
         }
     }
 
-    /// Un levantamiento vacío está bien (es opcional); si hay algo escrito tiene que ser un peso posible.
     private func mensajeDeLevantamiento(_ texto: String) -> String? {
         if texto.trimmingCharacters(in: .whitespaces).isEmpty { return nil }
         guard let valor = Medidas.numero(de: texto) else { return "Escribí el peso con números." }
         let kilos = Medidas.kilos(desde: valor, en: unidadDePeso)
         return Medidas.rangoDeLevantamientoKg.contains(kilos) ? nil : "Escribí un peso posible."
     }
-
-    // MARK: - Crear la cuenta
 
     private func levantamientoEnKilos(_ texto: String) -> Double? {
         Medidas.numero(de: texto).map { Medidas.kilos(desde: $0, en: unidadDePeso) }
@@ -331,7 +293,6 @@ final class ModeloDeRegistro {
                 perfil: perfil
             )
         } catch AuthError.emailAlreadyRegistered {
-            // Alguien pudo registrarse con ese correo mientras tanto: se vuelve al primer paso.
             paso = .datos
             errores = [.email: AuthError.emailAlreadyRegistered.localizedDescription]
         } catch AuthError.usernameAlreadyTaken {

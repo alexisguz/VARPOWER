@@ -1,7 +1,6 @@
 import Foundation
 
 extension ViolacionRegla {
-    /// Explicación en español, con el valor medido, para mostrarle al atleta.
     var descripcion: String {
         switch self {
         case .datosInsuficientes:
@@ -13,7 +12,6 @@ extension ViolacionRegla {
         case .gluteosDespegados(let diferencia):
             return "Glúteos despegados del banco: la cadera subió un \(Self.porcentaje(diferencia)) del diámetro del disco."
         case .sinPausaEnPecho(let tiempo):
-            // Truncado (no redondeado): 0.97 s no puede mostrarse como "1.0 s" cuando el mínimo es 1 s.
             return "Sin pausa suficiente en el pecho: la barra estuvo quieta \(String(format: "%.1f", (tiempo * 10 + 0.001).rounded(.down) / 10)) s."
         case .descensoEnLaSubida(let caida, let ladoLejano):
             let lado = ladoLejano ? "el disco más alejado de la cámara" : "el disco más cercano a la cámara"
@@ -54,7 +52,6 @@ extension ReglaIPF {
 }
 
 extension ResultadoValidacion {
-    /// Texto listo para un mensaje: veredicto, una línea por falta y, si no es válido, el estado del resto de las reglas.
     var resumen: String {
         let avisos = advertencias.map { "• \($0.descripcion)" }
         let sinEvaluar = reglasNoEvaluables.map { "• \($0.nombre): no evaluable (no se pudo medir en este video)." }

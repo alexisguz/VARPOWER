@@ -5,8 +5,6 @@ import Testing
 import Vision
 @testable import VARPOWER
 
-// MARK: - Guardar y recuperar las posiciones
-
 @Suite("Almacén de poses")
 struct AlmacenDePosesTests {
 
@@ -105,8 +103,6 @@ struct AlmacenDePosesTests {
     }
 }
 
-// MARK: - Geometría del esqueleto
-
 @Suite("Esqueleto")
 struct EsqueletoTests {
 
@@ -117,8 +113,8 @@ struct EsqueletoTests {
     @Test("Un hueso se dibuja solo si sus dos extremos se detectaron")
     func huesosCompletos() {
         let muestra = MuestraDePose(timestamp: 0, articulaciones: [
-            .leftHip: punto(0.4, 0.5), .leftKnee: punto(0.4, 0.3),          // hueso completo
-            .leftElbow: punto(0.3, 0.7)                                      // el codo está, pero falta el hombro y la muñeca
+            .leftHip: punto(0.4, 0.5), .leftKnee: punto(0.4, 0.3),
+            .leftElbow: punto(0.3, 0.7)
         ])
 
         let huesos = Esqueleto.huesos(de: muestra)
@@ -152,7 +148,6 @@ struct EsqueletoTests {
     func conversionAPantalla() {
         let rect = CGRect(x: 10, y: 100, width: 200, height: 400)
 
-        // Vision: (0, 0) es abajo a la izquierda y (1, 1) arriba a la derecha.
         #expect(Esqueleto.punto(CGPoint(x: 0, y: 0), en: rect) == CGPoint(x: 10, y: 500))
         #expect(Esqueleto.punto(CGPoint(x: 1, y: 1), en: rect) == CGPoint(x: 210, y: 100))
         #expect(Esqueleto.punto(CGPoint(x: 0.5, y: 0.5), en: rect) == CGPoint(x: 110, y: 300))
@@ -162,13 +157,11 @@ struct EsqueletoTests {
     func rectaDelVideo() {
         let contenedor = CGRect(x: 0, y: 0, width: 400, height: 400)
 
-        // Video vertical (9:16) en un contenedor cuadrado: ocupa todo el alto, con barras a los lados.
         let vertical = Esqueleto.rectaDelVideo(tamaño: CGSize(width: 1080, height: 1920), en: contenedor)
         #expect(vertical.height == 400)
         #expect(abs(vertical.width - 225) < 0.01)
         #expect(abs(vertical.midX - 200) < 0.01)
 
-        // Video horizontal (16:9): ocupa todo el ancho, con barras arriba y abajo.
         let horizontal = Esqueleto.rectaDelVideo(tamaño: CGSize(width: 1920, height: 1080), en: contenedor)
         #expect(horizontal.width == 400)
         #expect(abs(horizontal.height - 225) < 0.01)
@@ -189,21 +182,16 @@ struct EsqueletoTests {
 
         let huesos = Esqueleto.huesos(de: muestra)
 
-        // Hay hombros, caderas, rodillas: hombros (1) + cadera (1) + torso (2) + muslos (2) = 6 huesos.
         #expect(huesos.count == 6)
         #expect(huesos.allSatisfy { (0...1).contains($0.desde.x) && (0...1).contains($0.desde.y) })
     }
 }
-
-// MARK: - Modelo de la pantalla
 
 @Suite("Modelo de análisis visual")
 struct ModeloDeAnalisisVisualTests {
 
     private let valida = ModeloDeAnalisisVisual(extraccion: DatosReales.extraccion(DatosReales.sentadillaValida), tipo: .sentadilla, duracionDelVideo: 5.83)
     private let conRebote = ModeloDeAnalisisVisual(extraccion: DatosReales.extraccion(DatosReales.sentadillaConRebote), tipo: .sentadilla, duracionDelVideo: 4.77)
-
-    // MARK: Sentadilla válida
 
     @Test("La sentadilla válida se segmenta y no tiene violaciones")
     func validaSegmento() throws {
@@ -222,8 +210,6 @@ struct ModeloDeAnalisisVisualTests {
         #expect(abs((valida.marcas.first?.tiempo ?? 0) - 1.74) < 0.3)
     }
 
-    // MARK: Sentadilla con rebote
-
     @Test("La sentadilla con rebote marca el fondo y el momento del rebote")
     func reboteMarcas() throws {
         #expect(conRebote.validacion?.violaciones.contains(.reboteEnFondo) == true)
@@ -233,8 +219,6 @@ struct ModeloDeAnalisisVisualTests {
         #expect(abs(rebote.tiempo - 2.29) < 0.4)
         #expect(conRebote.resumen.contains("inválido"))
     }
-
-    // MARK: Curva y escala del gráfico
 
     @Test("La curva sigue la cadera y el rango de alturas la contiene con margen")
     func curva() {
@@ -249,10 +233,8 @@ struct ModeloDeAnalisisVisualTests {
     func duracion() {
         #expect(valida.duracion == 5.83)
         let corto = ModeloDeAnalisisVisual(extraccion: DatosReales.extraccion(DatosReales.sentadillaValida), tipo: .sentadilla, duracionDelVideo: 1)
-        #expect(corto.duracion > 5)   // las muestras llegan hasta ~5.8 s
+        #expect(corto.duracion > 5)
     }
-
-    // MARK: Buscar el cuadro
 
     @Test("Se encuentra la muestra más cercana a cada instante")
     func muestraMasCercana() throws {
@@ -265,7 +247,6 @@ struct ModeloDeAnalisisVisualTests {
 
     @Test("Si el atleta no fue detectado cerca de ese instante, no hay esqueleto")
     func sinMuestraCerca() {
-        // Muestras en 0.0, 0.1 y 5.0 s: a los 2.5 s no hay ninguna a menos de 0.2 s.
         func p(_ t: TimeInterval) -> MuestraDePose {
             MuestraDePose(timestamp: t, articulaciones: [.leftHip: PuntoDetectado(ubicacion: CGPoint(x: 0.5, y: 0.5), confianza: 0.9)])
         }
@@ -287,8 +268,6 @@ struct ModeloDeAnalisisVisualTests {
         #expect(vacio.rangoDeAltura == 0...1)
     }
 
-    // MARK: Tramo
-
     @Test("Un instante está en el tramo si cae entre su inicio y su fin")
     func enElTramo() throws {
         let tramo = try #require(valida.tramo)
@@ -300,8 +279,6 @@ struct ModeloDeAnalisisVisualTests {
 
     @Test("Si no se encuentra el intento, el resumen explica por qué")
     func sinIntento() {
-        // Se mira una sentadilla como si fuera peso muerto: la cadera baja y sube, pero el motor busca un pico.
-        // Con una persona quieta no hay recorrido.
         func quieta(_ t: TimeInterval) -> MuestraDePose {
             let p = PuntoDetectado(ubicacion: CGPoint(x: 0.5, y: 0.5), confianza: 0.9)
             let h = PuntoDetectado(ubicacion: CGPoint(x: 0.5, y: 0.8), confianza: 0.9)
@@ -319,7 +296,6 @@ struct ModeloDeAnalisisVisualTests {
 
     @Test("Cambiar el levantamiento recalcula todo")
     func cambiarDeLevantamiento() {
-        // La banca no se puede analizar con la pose (necesita las marcas): no hay curva ni tramo.
         let comoBanca = ModeloDeAnalisisVisual(extraccion: DatosReales.extraccion(DatosReales.sentadillaValida), tipo: .pressBanca)
 
         #expect(comoBanca.nombreDeLaCurva == "Altura de la barra")
@@ -327,8 +303,6 @@ struct ModeloDeAnalisisVisualTests {
         #expect(comoBanca.tramo == nil)
     }
 }
-
-// MARK: - Integración con el análisis
 
 @MainActor
 @Suite("Posiciones guardadas por el análisis", .serialized)
@@ -382,7 +356,6 @@ struct PosesGuardadasPorElAnalisisTests {
     @Test("Las posiciones se guardan aunque el análisis se rechace, para poder ver por qué")
     func seGuardanAunqueSeRechace() async throws {
         let video = try await videoImportado()
-        // Una persona quieta: el análisis falla con "movimiento no detectado".
         let quieta = (0..<60).map { i -> MuestraDePose in
             let p = PuntoDetectado(ubicacion: CGPoint(x: 0.5, y: 0.5), confianza: 0.9)
             let h = PuntoDetectado(ubicacion: CGPoint(x: 0.5, y: 0.8), confianza: 0.9)
@@ -427,8 +400,6 @@ struct PosesGuardadasPorElAnalisisTests {
     }
 }
 
-// MARK: - Geometría del gráfico
-
 @Suite("Geometría del gráfico")
 struct GeometriaDelGraficoTests {
 
@@ -462,8 +433,8 @@ struct GeometriaDelGraficoTests {
         let abajo = geometria.y(paraAltura: 1)
         let medio = geometria.y(paraAltura: 2)
 
-        #expect(arriba == 14)            // el margen superior
-        #expect(abajo == 86)             // 100 - margen
+        #expect(arriba == 14)
+        #expect(abajo == 86)
         #expect(abs(medio - 50) < 0.001)
         #expect(arriba < medio && medio < abajo)
     }

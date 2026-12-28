@@ -1,12 +1,6 @@
 import Foundation
 
-/// Los textos de la pantalla de resultado.
-///
-/// Los consejos fueron revisados por el autor. Se basan en las reglas técnicas de la IPF, pero no son su texto literal.
-/// El "al menos un segundo" de la pausa en el pecho NO es del reglamento (ahí manda la orden del juez): es el límite que
-/// usa la app para medirla.
 extension ReglaIPF {
-    /// Qué hacer en el próximo intento cuando no se cumplió la regla.
     var consejo: String {
         switch self {
         case .profundidad: return "Bajá hasta que el pliegue de la cadera quede por debajo de la parte superior de la rodilla."
@@ -19,7 +13,6 @@ extension ReglaIPF {
         }
     }
 
-    /// Cómo grabar o preparar el video para que la regla se pueda medir.
     var comoMedirla: String {
         switch self {
         case .profundidad, .rebote:
@@ -39,10 +32,8 @@ extension ReglaIPF {
 }
 
 extension ViolacionRegla {
-    /// Lo que se midió, sin repetir el nombre de la regla (que ya es el título de la tarjeta).
     var medicion: String {
         let texto = descripcion
-        // Las descripciones con la forma "Nombre de la falta: lo medido." se quedan con lo medido.
         guard let separador = texto.range(of: ": ") else { return texto }
         let medido = texto[separador.upperBound...]
         return medido.prefix(1).uppercased() + medido.dropFirst()

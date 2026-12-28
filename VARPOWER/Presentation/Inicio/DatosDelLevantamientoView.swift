@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// Lo que hay que saber del video antes de analizarlo: qué levantamiento es y cuántos kilos se intentaron.
 struct DatosDelLevantamientoView: View {
-    /// El video elegido o grabado: de él se lee a cuántos cuadros por segundo está.
     var url: URL? = nil
     let importando: Bool
     let onContinuar: (Double, TipoLevantamiento) -> Void
@@ -83,7 +81,6 @@ struct DatosDelLevantamientoView: View {
         }
         .interactiveDismissDisabled(importando)
         .toolbar {
-            // El teclado numérico no tiene tecla de "Listo": sin este botón no hay cómo cerrarlo.
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Listo", action: ocultarTeclado)
@@ -96,7 +93,6 @@ struct DatosDelLevantamientoView: View {
         }
     }
 
-    /// A cuántos fps está el video, y si conviene usar uno de 60.
     private func avisoDeCuadros(_ cuadros: CuadrosDelVideo) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: cuadros.esSuficiente ? "checkmark.circle" : "exclamationmark.triangle")

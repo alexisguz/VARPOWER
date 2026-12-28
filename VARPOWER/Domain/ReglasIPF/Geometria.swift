@@ -1,8 +1,6 @@
 import Foundation
 import CoreGraphics
 
-// MARK: - Geometría básica sobre CGPoint
-
 extension CGPoint {
 
     func distancia(hasta otro: CGPoint) -> Double {
@@ -15,9 +13,6 @@ extension CGPoint {
         CGPoint(x: (x + otro.x) / 2, y: (y + otro.y) / 2)
     }
 
-    /// Ángulo (en grados) que forman self y "otro", con "vertice" como vértice.
-    /// Usa atan2 combinando producto cruz y producto punto, en vez de acos del
-    /// producto punto solo, para evitar NaN por errores de redondeo cerca de 0°/180°.
     func angulo(vertice: CGPoint, hasta otro: CGPoint) -> Double {
         let v1x = Double(self.x - vertice.x)
         let v1y = Double(self.y - vertice.y)
@@ -31,25 +26,15 @@ extension CGPoint {
         return abs(radianes * 180 / .pi)
     }
 
-    /// OJO: asume el sistema de coordenadas de Vision, donde Y crece hacia ARRIBA
-    /// (origen abajo a la izquierda). "self" está físicamente más abajo que "otro"
-    /// si su Y es MENOR. Si en algún punto se migra a coordenadas de pantalla
-    /// (Y crece hacia abajo), esta comparación hay que invertirla.
     func estaPorDebajoDe(_ otro: CGPoint) -> Bool {
         self.y < otro.y
     }
 }
 
-// MARK: - Análisis temporal sobre una secuencia de Fotogramas
-
-/// Convierte una secuencia de Fotogramas en una serie de puntos, aplicando la
-/// función que indica cómo sacar el punto de interés de cada Fotograma (puede
-/// ser una articulación directa, o un punto derivado como la barra).
 func extraerSerie(_ secuencia: [Fotograma], obtenerPunto: (Fotograma) -> CGPoint?) -> [MuestraTemporal] {
     secuencia.map { MuestraTemporal(timestamp: $0.timestamp, punto: obtenerPunto($0)) }
 }
 
-/// Velocidad entre dos muestras consecutivas, en unidades normalizadas por segundo.
 func velocidad(_ m1: MuestraTemporal, _ m2: MuestraTemporal) -> Double? {
     guard let p1 = m1.punto, let p2 = m2.punto else { return nil }
     let distancia = p1.distancia(hasta: p2)
@@ -58,8 +43,6 @@ func velocidad(_ m1: MuestraTemporal, _ m2: MuestraTemporal) -> Double? {
     return distancia / tiempo
 }
 
-/// Índice del frame donde la serie alcanza su valor Y más bajo (buscarMinimo:
-/// true) o más alto (false). nil si no hay ningún punto válido en toda la serie.
 func indiceDelExtremo(_ serie: [MuestraTemporal], buscarMinimo: Bool) -> Int? {
     var mejorIndice: Int? = nil
     var mejorValor: CGFloat? = nil
@@ -74,11 +57,6 @@ func indiceDelExtremo(_ serie: [MuestraTemporal], buscarMinimo: Bool) -> Int? {
     return mejorIndice
 }
 
-// MARK: - Puntos derivados (bilaterales y aproximados)
-
-/// Combina el lado izquierdo y derecho de una articulación: promedio si ambos
-/// tienen confianza suficiente, el que esté disponible si solo hay uno, nil si
-/// no hay ninguno.
 func puntoBilateral(
     _ fotograma: Fotograma,
     izquierda: NombreArticulacion,
@@ -98,9 +76,6 @@ func puntoBilateral(
     }
 }
 
-/// Distancia hombro-cadera del propio atleta en ese frame, usada como "regla"
-/// de referencia para que los umbrales de distancia/velocidad no dependan de
-/// qué tan cerca está el atleta de la cámara.
 func escalaCorporal(_ fotograma: Fotograma) -> Double? {
     guard let hombro = puntoBilateral(fotograma, izquierda: .hombroIzquierdo, derecha: .hombroDerecho),
           let cadera = puntoBilateral(fotograma, izquierda: .caderaIzquierda, derecha: .caderaDerecha) else {
@@ -109,15 +84,10 @@ func escalaCorporal(_ fotograma: Fotograma) -> Double? {
     return hombro.distancia(hasta: cadera)
 }
 
-/// Vision no detecta la barra como objeto — se aproxima con puntos del cuerpo:
-/// la barra ≈ punto medio de las muñecas (agarre simétrico, exigido por el reglamento).
-/// Cuando un disco o el propio cuerpo tapa las muñecas, no hay medición (nil).
 func puntoBarra(_ fotograma: Fotograma) -> CGPoint? {
     puntoBilateral(fotograma, izquierda: .muñecaIzquierda, derecha: .muñecaDerecha)
 }
 
-/// Ángulo de la rodilla (cadera-rodilla-tobillo, con la rodilla como vértice)
-/// para un lado puntual del cuerpo.
 func anguloRodilla(
     _ fotograma: Fotograma,
     cadera: NombreArticulacion,

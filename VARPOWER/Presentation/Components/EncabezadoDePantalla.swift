@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// El título de una pantalla de pasos (recortar, marcar, ver el análisis) con su botón de salida a la derecha.
 struct EncabezadoDePantalla: View {
     let titulo: String
     let accion: String

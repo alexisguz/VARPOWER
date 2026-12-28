@@ -1,10 +1,8 @@
 import AVFoundation
 import SwiftUI
 
-/// Un cuadro del video para usar de portada. Se pide una sola vez, en segundo plano.
 struct MiniaturaDelVideo: View {
     let url: URL
-    /// Instante del cuadro; el comienzo suele ser una pared vacía, así que se pide uno cercano a la mitad.
     var instante: TimeInterval = 1
 
     @State private var imagen: UIImage?
@@ -31,7 +29,6 @@ struct MiniaturaDelVideo: View {
     }
 }
 
-/// Un dato grande con su rótulo, para la fila de métricas del resultado.
 struct MetricaDelResultado: View {
     let valor: String
     let unidad: String?

@@ -3,17 +3,8 @@ import Foundation
 import Vision
 @testable import VARPOWER
 
-/// Posiciones REALES de las 12 articulaciones detectadas por Vision en videos grabados con un iPhone, a 15 cuadros
-/// por segundo. Igual que `DatosReales`: son solo coordenadas, sin imágenes ni video.
-///
-/// Cada fila: [timestamp, (x, y, confianza) de: hombro izq., hombro der., codo izq., codo der., muñeca izq., muñeca der.,
-/// cadera izq., cadera der., rodilla izq., rodilla der., tobillo izq., tobillo der.]
 enum DatosRealesCompletos {
 
-    /// Peso muerto de 14.6 s filmado DE FRENTE y de lejos (el torso ocupa el 9% del alto del cuadro). El video tiene de todo:
-    /// el atleta camina hacia la barra, se agacha, tira lento (3 a 9 s), sostiene el lockout, baja la barra a los 12 s,
-    /// se para y salta festejando al final. Es el caso que rompía la segmentación: el punto más alto de la cadera estaba
-    /// en el salto del final y no en el lockout.
     static let pesoMuertoDeFrente: [[Double]] = [[0.000, 0.528, 0.492, 0.88, 0.421, 0.507, 0.84, 0.546, 0.456, 0.66, 0.321, 0.499, 0.84, 0.556, 0.456, 0.31, 0.393, 0.473, 0.83, 0.504, 0.389, 0.77, 0.421, 0.390, 0.74, 0.528, 0.308, 0.84, 0.374, 0.305, 0.79, 0.562, 0.214, 0.78, 0.316, 0.217, 0.83],
 [0.088, 0.529, 0.492, 0.87, 0.422, 0.508, 0.84, 0.550, 0.461, 0.68, 0.322, 0.504, 0.85, 0.555, 0.470, 0.31, 0.387, 0.479, 0.84, 0.504, 0.389, 0.77, 0.421, 0.390, 0.75, 0.528, 0.307, 0.85, 0.375, 0.306, 0.79, 0.562, 0.214, 0.78, 0.316, 0.217, 0.83],
 [0.155, 0.532, 0.491, 0.86, 0.422, 0.508, 0.84, 0.551, 0.461, 0.60, 0.322, 0.503, 0.84, 0.559, 0.464, 0.31, 0.388, 0.478, 0.84, 0.504, 0.389, 0.77, 0.421, 0.390, 0.75, 0.528, 0.308, 0.85, 0.374, 0.305, 0.79, 0.562, 0.214, 0.78, 0.316, 0.217, 0.83],
@@ -233,8 +224,6 @@ enum DatosRealesCompletos {
 [14.433, 0.608, 0.529, 0.86, 0.467, 0.540, 0.74, 0.645, 0.466, 0.83, 0.432, 0.537, 0.74, 0.670, 0.406, 0.89, 0.476, 0.569, 0.69, 0.571, 0.407, 0.78, 0.471, 0.402, 0.71, 0.606, 0.321, 0.81, 0.472, 0.303, 0.77, 0.626, 0.201, 0.73, 0.477, 0.207, 0.80],
 [14.500, 0.623, 0.533, 0.82, 0.476, 0.548, 0.73, 0.670, 0.470, 0.90, 0.448, 0.534, 0.73, 0.694, 0.408, 0.90, 0.487, 0.575, 0.58, 0.588, 0.410, 0.76, 0.474, 0.404, 0.71, 0.620, 0.323, 0.75, 0.467, 0.297, 0.82, 0.632, 0.181, 0.85, 0.471, 0.216, 0.83]]
 
-    /// Peso muerto NULO de 4.4 s (de frente): el atleta agarra la barra, empieza a tirar a los ~3 s, la suelta con la barra
-    /// apenas despegada y se para sin ella, con las manos a la altura de la cintura.
     static let pesoMuertoBarraSoltada: [[Double]] = [
         [0.000, 0.559, 0.344, 0.84, 0.441, 0.352, 0.80, 0.586, 0.286, 0.88, 0.386, 0.284, 0.88, 0.588, 0.226, 0.86, 0.391, 0.215, 0.84, 0.471, 0.321, 0.72, 0.378, 0.329, 0.69, 0.549, 0.273, 0.87, 0.430, 0.273, 0.79, 0.511, 0.184, 0.87, 0.402, 0.176, 0.78],
         [0.087, 0.559, 0.344, 0.84, 0.442, 0.352, 0.80, 0.587, 0.285, 0.87, 0.391, 0.286, 0.83, 0.588, 0.225, 0.83, 0.391, 0.216, 0.84, 0.472, 0.321, 0.73, 0.377, 0.328, 0.68, 0.550, 0.273, 0.89, 0.432, 0.273, 0.79, 0.511, 0.184, 0.87, 0.402, 0.177, 0.78],

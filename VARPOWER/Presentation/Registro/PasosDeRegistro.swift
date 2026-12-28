@@ -1,7 +1,5 @@
 import SwiftUI
 
-// Cada paso del registro. Lo que se escribe y se valida está en `ModeloDeRegistro`.
-
 private struct EncabezadoDePaso: View {
     let titulo: String
     var detalle: String?
@@ -21,8 +19,6 @@ private struct EncabezadoDePaso: View {
         .padding(.bottom, 8)
     }
 }
-
-// MARK: - 1. Datos de acceso
 
 struct PasoDatosDeAcceso: View {
     @Bindable var modelo: ModeloDeRegistro
@@ -48,8 +44,6 @@ struct PasoDatosDeAcceso: View {
         }
     }
 }
-
-// MARK: - 2. Sexo
 
 struct PasoSexo: View {
     @Bindable var modelo: ModeloDeRegistro
@@ -90,8 +84,6 @@ private struct OpcionDeSexo: View {
     }
 }
 
-// MARK: - 3. Fecha de nacimiento
-
 struct PasoNacimiento: View {
     @Bindable var modelo: ModeloDeRegistro
 
@@ -107,7 +99,6 @@ struct PasoNacimiento: View {
             .datePickerStyle(.wheel)
             .labelsHidden()
             .environment(\.colorScheme, .dark)
-            // La app está en español aunque el iPhone esté en otro idioma: los meses también.
             .environment(\.locale, Locale(identifier: "es"))
             .frame(maxWidth: .infinity)
 
@@ -130,8 +121,6 @@ struct PasoNacimiento: View {
         }
     }
 }
-
-// MARK: - 4. Altura y peso
 
 struct PasoAlturaYPeso: View {
     @Bindable var modelo: ModeloDeRegistro
@@ -200,8 +189,6 @@ struct PasoAlturaYPeso: View {
         }
     }
 }
-
-// MARK: - 5. Mejores levantamientos (se puede omitir)
 
 struct PasoMejoresLevantamientos: View {
     @Bindable var modelo: ModeloDeRegistro
@@ -293,8 +280,6 @@ private struct FilaDeLevantamiento: View {
     }
 }
 
-// MARK: - 6. Sobre vos (se puede omitir)
-
 struct PasoSobreVos: View {
     @Bindable var modelo: ModeloDeRegistro
     @Environment(\.managedObjectContext) private var context
@@ -315,7 +300,6 @@ struct PasoSobreVos: View {
         }
     }
 
-    /// Debajo de los requisitos: si el nombre está libre o ya lo usa otra persona.
     @ViewBuilder
     private var estadoDelUsuario: some View {
         switch modelo.disponibilidadDeUsuario {

@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// El video con los recuadros de lo que se siguió. Es el control para el atleta: si un recuadro se fue a otra
-/// cosa, el resultado de las reglas que dependen de él no sirve.
 struct VideoConMarcas: View {
     let reproductor: ReproductorDeAnalisis
     let modelo: ModeloDeBancaVisual
@@ -14,7 +12,6 @@ struct VideoConMarcas: View {
     }
 }
 
-/// Lo que se dibuja ENCIMA del video de la banca (sin el video): los recuadros seguidos, el recorrido de la barra y la velocidad.
 struct CapaDeMarcas: View {
     let tiempo: TimeInterval
     let tamañoDelVideo: CGSize
@@ -32,7 +29,6 @@ struct CapaDeMarcas: View {
                 for recuadro in recuadros {
                     let rectangulo = GeometriaDeMarcado.rectangulo(recuadro.caja, en: video)
                     let color = MarcarBancaView.color(recuadro.objeto)
-                    // El disco cercano se marcó como círculo: se ve como círculo.
                     if recuadro.objeto.esCircular {
                         contexto.stroke(Path(ellipseIn: rectangulo), with: .color(color), lineWidth: 2 * escala)
                     } else {

@@ -1,15 +1,11 @@
 import AVFoundation
 import SwiftUI
 
-/// El atleta elige un cuadro anterior al levantamiento y marca sobre él el disco (en el press de banca, también el
-/// disco del otro lado y la cadera). El disco se marca como un círculo: se toca el centro y se arrastra hasta el borde.
 struct MarcarBancaView: View {
     let url: URL
     let duracion: TimeInterval
     let tipo: TipoLevantamiento
-    /// El recorte elegido: el cuadro para marcar se elige dentro de él. nil = todo el video.
     let rango: ClosedRange<TimeInterval>?
-    /// Recibe lo marcado; nil si el atleta omitió el disco (solo en sentadilla y peso muerto).
     let onAnalizar: (MarcasDeBanca?) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -33,7 +29,6 @@ struct MarcarBancaView: View {
     private var tiemposParaMarcar: ClosedRange<TimeInterval> {
         let desde = rango?.lowerBound ?? 0
         let hasta = min(rango?.upperBound ?? duracion, duracion)
-        // Un poco antes del final: desde el último cuadro no queda nada que seguir.
         return desde...max(hasta - 0.1, desde + 0.1)
     }
 
@@ -44,8 +39,6 @@ struct MarcarBancaView: View {
                 EncabezadoDePantalla(titulo: tipo == .pressBanca ? "Marcar press de banca" : "Marcar el disco · \(tipo.nombre)", accion: "Cancelar") { dismiss() }
                 instrucciones
                 imagen
-                // Las dos zonas de abajo ocupan SIEMPRE el mismo lugar (se ocultan, no se quitan): si cambiaran de
-                // alto, la imagen se movería o cambiaría de tamaño justo mientras se está marcando.
                 selectorDeCuadro
                     .opacity(marcado.empezado ? 0 : 1)
                     .disabled(marcado.empezado)
@@ -57,13 +50,10 @@ struct MarcarBancaView: View {
         .task(id: tiempo) { await cargarCuadro() }
     }
 
-    // MARK: - Partes
-
     private var instrucciones: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let paso = marcado.paso {
                 HStack(spacing: 8) {
-                    // El color del recuadro va con su nombre: no hay que distinguirlo solo por el color.
                     Group {
                         if paso.esCircular {
                             Circle().strokeBorder(Self.color(paso), lineWidth: 3).frame(width: 16, height: 16)
@@ -196,8 +186,6 @@ struct MarcarBancaView: View {
         }
     }
 
-    // MARK: - Datos
-
     static func color(_ paso: PasoDeMarcado) -> Color {
         switch paso {
         case .discoCercano: return .green
@@ -206,7 +194,6 @@ struct MarcarBancaView: View {
         }
     }
 
-    /// Un círculo con el centro marcado. `enCurso` lo dibuja punteado, mientras todavía se está arrastrando.
     private static func dibujarCirculo(_ recuadro: CGRect, color: Color, enCurso: Bool = false, en contexto: inout GraphicsContext) {
         let estilo = enCurso ? StrokeStyle(lineWidth: 2, dash: [5, 3]) : StrokeStyle(lineWidth: 2)
         contexto.stroke(Path(ellipseIn: recuadro), with: .color(color), style: estilo)
@@ -215,7 +202,6 @@ struct MarcarBancaView: View {
     }
 
     private func cargarCuadro() async {
-        // Mientras se arrastra el selector llegan muchos valores: se espera a que se quede quieto un instante.
         try? await Task.sleep(for: .milliseconds(80))
         guard !Task.isCancelled else { return }
         let generador = AVAssetImageGenerator(asset: AVURLAsset(url: url))

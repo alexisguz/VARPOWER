@@ -1,11 +1,8 @@
 import CoreData
 import SwiftUI
 
-/// Pantalla de análisis visual: el video con lo que detectó Vision (el esqueleto o, en la banca, los recuadros
-/// seguidos), la curva de la cadera o la barra, y el veredicto. Sirve para ver POR QUÉ la app decide lo que decide.
 struct AnalisisVisualView: View {
     let video: Video
-    /// Instante del video original en el que abrir (el de una falta). nil = el comienzo.
     var momentoInicial: TimeInterval? = nil
 
     @Environment(\.managedObjectContext) private var context
@@ -13,11 +10,9 @@ struct AnalisisVisualView: View {
 
     @State private var reproductor: ReproductorDeAnalisis?
     @State private var extraccion: ExtraccionDePoses?
-    /// El recorte de las posiciones guardadas, para recalcular con el mismo al cambiar de levantamiento.
     @State private var rango: ClosedRange<TimeInterval>?
     @State private var modelo: ModeloDeAnalisisVisual?
     @State private var modeloDeBanca: ModeloDeBancaVisual?
-    /// El disco seguido en sentadilla y peso muerto (nil si no se marcó): da el recorrido de la barra y la velocidad.
     @State private var seguimientoDelDisco: SeguimientoDeBanca?
     @State private var tipo: TipoLevantamiento = .sentadilla
     @State private var cargado = false
@@ -25,10 +20,8 @@ struct AnalisisVisualView: View {
     @State private var mostrarGrafico = true
     @State private var exportacion = ModeloDeExportacion()
     @State private var mostrarResumen = false
-    /// Centro de la tarjeta del gráfico en la pantalla; nil hasta que se acomoda la primera vez.
     @State private var posicionDelGrafico: CGPoint?
     @State private var inicioDelArrastre: CGPoint?
-    /// Cuánto se agrandó o achicó la tarjeta pellizcando (1 = el tamaño base).
     @State private var escalaDelGrafico: CGFloat = 1
     @State private var escalaAlEmpezar: CGFloat?
 
@@ -63,9 +56,6 @@ struct AnalisisVisualView: View {
         .onDisappear { reproductor?.detener() }
     }
 
-    // MARK: - Partes
-
-    /// El video ocupa toda la pantalla; encima van la barra de arriba, los controles de abajo y la tarjeta del gráfico (movible).
     private func pantalla(
         reproductor: ReproductorDeAnalisis,
         fuente: FuenteDelAnalisis,
@@ -142,8 +132,6 @@ struct AnalisisVisualView: View {
         .accessibilityLabel(rotulo)
     }
 
-    /// El gráfico semitransparente sobre el video. Se agarra del asa de arriba y se lleva adonde se quiera, también mientras
-    /// el video se reproduce; tocar o arrastrar sobre la curva mueve el video.
     private func tarjetaDelGrafico(grafico: any DatosDelGrafico, reproductor: ReproductorDeAnalisis, geo: GeometryProxy) -> some View {
         let base = Self.tamañoDelGrafico
         let ancho = min(base.width * escalaDelGrafico, geo.size.width - 24)
@@ -184,7 +172,6 @@ struct AnalisisVisualView: View {
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.18), lineWidth: 1))
         .shadow(color: .black.opacity(0.4), radius: 8, y: 2)
         .position(centro)
-        // Pellizcar sobre la tarjeta la agranda o la achica; sigue valiendo arrastrar la curva o el asa.
         .simultaneousGesture(
             MagnifyGesture()
                 .onChanged { valor in
@@ -196,7 +183,6 @@ struct AnalisisVisualView: View {
         )
     }
 
-    /// Genera y comparte el video con el análisis dibujado, con el gráfico donde lo dejó el usuario.
     private func exportar(fuente: FuenteDelAnalisis, reproductor: ReproductorDeAnalisis, geo: GeometryProxy) {
         let servicio = VideoService(context: context)
         exportacion.exportar(
@@ -208,7 +194,6 @@ struct AnalisisVisualView: View {
         )
     }
 
-    /// La tarjeta del gráfico respecto del video (no de la pantalla): el video está ajustado a la pantalla entera.
     private func disposicionDelGrafico(reproductor: ReproductorDeAnalisis, geo: GeometryProxy) -> DisposicionDelGrafico {
         let base = Self.tamañoDelGrafico
         let ancho = min(base.width * escalaDelGrafico, geo.size.width - 24)
@@ -227,7 +212,6 @@ struct AnalisisVisualView: View {
         )
     }
 
-    /// Dónde puede quedar el centro de la tarjeta: dentro de la pantalla y sin tapar los botones de arriba ni los controles.
     private func limitesDelGrafico(geo: GeometryProxy, ancho: CGFloat, alto: CGFloat) -> (minX: CGFloat, maxX: CGFloat, minY: CGFloat, maxY: CGFloat) {
         let arriba = geo.safeAreaInsets.top + 72
         let abajo = geo.size.height + geo.safeAreaInsets.bottom - 120
@@ -240,7 +224,6 @@ struct AnalisisVisualView: View {
         )
     }
 
-    /// La banca no está: se analiza marcando discos y cadera, no con la pose.
     private var selectorDeLevantamiento: some View {
         Menu {
             Picker("Levantamiento", selection: $tipo) {
@@ -307,13 +290,9 @@ struct AnalisisVisualView: View {
         .padding(.horizontal, 24)
     }
 
-    // MARK: - Datos
-
     private func cargar() {
         guard !cargado else { return }
         let servicio = VideoService(context: context)
-        // Al analizar de una forma se borra lo guardado de la otra, así que a lo sumo hay una de las dos.
-        // Se muestra el recorte con el que se hizo ESE análisis (no el último que se haya elegido).
         let almacenDePoses = AlmacenDePoses(directorio: servicio.directorio)
         if let banca = AlmacenDeBanca(directorio: servicio.directorio).cargar(para: video.id) {
             modeloDeBanca = ModeloDeBancaVisual(seguimiento: banca.seguimiento, duracionDelVideo: video.duracionSegundos, rango: banca.rango)

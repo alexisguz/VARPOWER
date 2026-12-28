@@ -3,17 +3,10 @@ import CoreGraphics
 import Foundation
 import Vision
 
-/// Lo que el atleta marca sobre un cuadro del video, antes de que la barra empiece a bajar.
-/// Los recuadros están en coordenadas normalizadas con el origen ABAJO a la izquierda (como Vision),
-/// sobre la imagen ya derecha (tal como se ve).
 nonisolated struct MarcasDeBanca: Codable, Equatable, Sendable {
-    /// Segundo del video sobre el que se marcó: desde ahí se empieza a seguir.
     var tiempo: TimeInterval
-    /// Tiene que encerrar justo el disco: su altura se usa como medida de referencia.
     var discoCercano: CGRect
-    /// La parte visible del disco del otro lado. nil si no se ve.
     var discoLejano: CGRect?
-    /// El borde del short a la altura de la cadera. nil si no se ve.
     var cadera: CGRect?
 }
 
@@ -35,17 +28,10 @@ enum ErrorDeSeguimiento: LocalizedError, Equatable {
     }
 }
 
-/// Sigue en el video lo que el atleta marcó. Es un protocolo para poder reemplazarlo en los tests.
 nonisolated protocol SeguidorDeBanca {
-    /// - Parameter hasta: Segundo del video donde termina el seguimiento (el final del recorte); nil = hasta el final.
     func seguir(en url: URL, marcas: MarcasDeBanca, hasta: TimeInterval?, fpsMaximo: Double) async throws -> SeguimientoDeBanca
 }
 
-/// Implementación real con `VNTrackObjectRequest`: no necesita entrenar ningún modelo y corre en el dispositivo.
-///
-/// Cada objeto se sigue por separado, cuadro a cuadro, desde el cuadro marcado hasta el final del video. Si Vision
-/// pierde uno, ese deja de tener posiciones (las reglas que lo necesitan quedan "no evaluables") y los demás siguen.
-/// Ojo: Vision puede quedarse pegado a otra cosa sin avisar; por eso el visor dibuja los recuadros sobre el video.
 nonisolated struct SeguidorVision: SeguidorDeBanca {
 
     private struct Objeto {
@@ -66,7 +52,7 @@ nonisolated struct SeguidorVision: SeguidorDeBanca {
         guard duracion.isFinite, fps > 0, marcas.tiempo < fin else { throw ErrorDeSeguimiento.noSePudoLeer }
 
         let generador = AVAssetImageGenerator(asset: asset)
-        generador.appliesPreferredTrackTransform = true   // imágenes derechas, como las ve el atleta al marcar
+        generador.appliesPreferredTrackTransform = true
         generador.requestedTimeToleranceBefore = .zero
         generador.requestedTimeToleranceAfter = .zero
         let cuadros = max(Int((fin - marcas.tiempo) * fps), 1)
@@ -101,7 +87,6 @@ nonisolated struct SeguidorVision: SeguidorDeBanca {
                 do {
                     try objeto.manejador.perform([pedido], on: imagen)
                 } catch {
-                    // Si falla ya en el primer cuadro, el seguimiento no funciona en este equipo.
                     if leidos == 2 { throw ErrorDeSeguimiento.visionNoDisponible(error.localizedDescription) }
                     objeto.perdido = true
                 }

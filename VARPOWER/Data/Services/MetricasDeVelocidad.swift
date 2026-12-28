@@ -1,8 +1,6 @@
 import Foundation
 
-/// Las claves con las que se guardan las métricas del intento en `MetricaAnalisis`.
 enum ClaveDeMetrica: String, CaseIterable {
-    /// Lo que subió la barra en la fase concéntrica dividido por el tiempo que tardó.
     case velocidadMediaConcentrica = "velocidad_media_concentrica"
     case velocidadPico = "velocidad_pico"
     case tiempoConcentrico = "tiempo_concentrico"
@@ -14,7 +12,6 @@ enum ClaveDeMetrica: String, CaseIterable {
         }
     }
 
-    /// Lo que se guarda de una medición de velocidad.
     static func mediciones(de velocidad: VelocidadDelLevantamiento) -> [(clave: ClaveDeMetrica, valor: Double)] {
         [
             (.velocidadMediaConcentrica, velocidad.mediaConcentrica),
@@ -24,7 +21,6 @@ enum ClaveDeMetrica: String, CaseIterable {
     }
 }
 
-/// Lo que se ve de la velocidad en la pantalla de resultado y en el historial.
 struct ResumenDeVelocidad: Equatable {
     let mediaConcentrica: Double
     let pico: Double?
@@ -36,7 +32,6 @@ struct ResumenDeVelocidad: Equatable {
         self.duracionConcentrica = duracionConcentrica
     }
 
-    /// nil si el intento no tiene velocidad guardada (no se marcó el disco, o es un análisis anterior).
     init?(intento: Intento) {
         let metricas = (intento.metricas as? Set<MetricaAnalisis>) ?? []
         func valor(_ clave: ClaveDeMetrica) -> Double? { metricas.first { $0.clave == clave.rawValue }?.valor }
@@ -44,7 +39,6 @@ struct ResumenDeVelocidad: Equatable {
         self.init(mediaConcentrica: media, pico: valor(.velocidadPico), duracionConcentrica: valor(.tiempoConcentrico))
     }
 
-    /// "0,29 m/s"
     static func texto(_ metrosPorSegundo: Double) -> String {
         String(format: "%.2f m/s", metrosPorSegundo).replacingOccurrences(of: ".", with: ",")
     }

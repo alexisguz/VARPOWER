@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Campo de texto con su etiqueta siempre visible arriba (el placeholder solo da un ejemplo), el error al lado del
-/// campo con ícono y texto, y en las contraseñas un botón para mostrarla.
 struct AppTextField: View {
     let label: String
     let placeholder: String
@@ -10,7 +8,6 @@ struct AppTextField: View {
     var keyboard: UIKeyboardType = .default
     var contentType: UITextContentType?
     var autocapitalization: TextInputAutocapitalization = .never
-    /// Texto fijo al final del campo, por ejemplo la unidad ("kg").
     var sufijo: String?
     var error: String?
 

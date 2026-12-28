@@ -2,8 +2,6 @@ import CoreData
 import PhotosUI
 import SwiftUI
 
-/// Pantalla de inicio (Ilustración 8): el resumen, los videos del atleta con su resultado y el acceso a analizar uno nuevo.
-/// Acá también arranca todo el recorrido: elegir de la galería, datos del levantamiento, recorte y análisis.
 struct InicioView: View {
     let atleta: Atleta
     let onCerrarSesion: () -> Void
@@ -14,7 +12,6 @@ struct InicioView: View {
     @FetchRequest private var videos: FetchedResults<Video>
     @State private var filtro: TipoLevantamiento?
 
-    // Grabar, o elegir y cargar el video
     @State private var mostrandoLaCamara = false
     @State private var grabadoPendiente: URL?
     @State private var abrirLaGaleriaAlCerrar = false
@@ -25,17 +22,13 @@ struct InicioView: View {
     @State private var temporalSinUsar: URL?
     @State private var importando = false
 
-    // Recorte y análisis
     @State private var preparacionPendiente: AnalisisPorPreparar?
     @State private var porPreparar: AnalisisPorPreparar?
     @State private var analizandoID: UUID?
 
-    // Resultado
     @State private var videoConResultado: Video?
-    /// Elegido en la pantalla de resultado: se abre recién cuando esa pantalla terminó de cerrarse.
     @State private var reanalisisPendiente: AnalisisPorPreparar?
 
-    // Acciones sobre un video de la lista
     @State private var videoSinAnalizar: Video?
     @State private var videoPorEliminar: Video?
     @State private var videoParaEditarElPeso: Video?
@@ -107,7 +100,6 @@ struct InicioView: View {
                 tipo: pedido.tipo,
                 onAnalizar: { rango, marcas in
                     if pedido.tipo == .pressBanca {
-                        // La banca no se puede analizar sin marcas: la pantalla de marcado no deja omitirlas.
                         guard let marcas else { return }
                         Task { await analizarBanca(pedido.video, marcas: marcas, rango: rango) }
                     } else {
@@ -165,8 +157,6 @@ struct InicioView: View {
             Text(mensajeDeError ?? "")
         }
     }
-
-    // MARK: - Contenido
 
     private var contenido: some View {
         let filas = modelo.filas(de: filtro)
@@ -277,7 +267,6 @@ struct InicioView: View {
                 .clipShape(Capsule())
                 .overlay(Capsule().strokeBorder(activo ? AppTheme.accent : AppTheme.bordeDeCampo, lineWidth: 1.5))
         }
-        // Dentro de una fila de `List`, el estilo por defecto activa TODOS los botones de la fila con un solo toque.
         .buttonStyle(.plain)
         .accessibilityAddTraits(activo ? .isSelected : [])
     }
@@ -314,8 +303,6 @@ struct InicioView: View {
         }
     }
 
-    // MARK: - Fila de un video
-
     private func filaDelVideo(_ fila: FilaDelHistorial) -> some View {
         let video = videos.first { $0.id == fila.id }
         return Button {
@@ -337,8 +324,6 @@ struct InicioView: View {
         .accessibilityAction(named: "Editar peso") { videoParaEditarElPeso = video }
         .accessibilityAction(named: "Eliminar") { videoPorEliminar = video }
     }
-
-    // MARK: - Acciones
 
     private func cargarDeLaGaleria(_ item: PhotosPickerItem) async {
         preparandoVideo = true
@@ -364,7 +349,6 @@ struct InicioView: View {
         do {
             let video = try await VideoService(context: context).importarVideo(desde: url, de: atleta, pesoKg: peso, moverArchivo: true)
             temporalSinUsar = nil
-            // El recorte se abre cuando la hoja de datos terminó de cerrarse.
             preparacionPendiente = AnalisisPorPreparar(video: video, tipo: tipo)
             elegido = nil
         } catch {
@@ -372,7 +356,6 @@ struct InicioView: View {
         }
     }
 
-    /// Lo grabado (o la galería, si se pidió desde la pantalla de la cámara) se abre recién cuando la cámara terminó de cerrarse.
     private func alCerrarLaCamara() {
         if let archivo = grabadoPendiente {
             grabadoPendiente = nil
@@ -385,7 +368,6 @@ struct InicioView: View {
     }
 
     private func alCerrarLosDatos() {
-        // Si se cerró sin continuar, el archivo temporal no se usó: no dejarlo en disco.
         if let temporal = temporalSinUsar {
             try? FileManager.default.removeItem(at: temporal)
             temporalSinUsar = nil

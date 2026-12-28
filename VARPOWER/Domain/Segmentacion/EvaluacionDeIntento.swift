@@ -1,26 +1,16 @@
 import Foundation
 
-/// El intento ya evaluado: qué tramo se analizó y qué dicen las reglas.
 struct EvaluacionDeIntento {
     let segmento: SegmentoDeIntento
     let validacion: ResultadoValidacion
-    /// Presente si el intento es nulo porque se soltó la barra (solo peso muerto).
     let suelta: SueltaDeBarra?
 }
 
 enum ErrorDeEvaluacion: Error, Equatable {
     case segmentacion(ErrorDeSegmentacion)
-    /// Dentro del tramo se perdió de vista el punto que se sigue por demasiado tiempo.
     case senalInterrumpida
 }
 
-/// Segmentación + reglas. La usan el análisis y la pantalla visual, para que nunca den veredictos distintos.
-///
-/// En el peso muerto, antes de exigir un levantamiento completo se busca si se soltó la barra: en ese caso el
-/// movimiento casi nunca está "completo" (el atleta se para sin la barra) y el intento es nulo, no inanalizable.
-/// Cuentan las sueltas que caen dentro del intento; si no se encontró ningún intento completo, la primera.
-/// Si DESPUÉS de una suelta el atleta vuelve a agarrar la barra y completa un levantamiento limpio, el intento es
-/// ese último (lo anterior fue acomodarse: las manos arriba se confunden con la barra subiendo).
 func evaluarIntento(
     _ tipo: TipoLevantamiento,
     secuencia: [Fotograma],
@@ -46,7 +36,6 @@ func evaluarIntento(
     case .failure(let error):
         return .failure(.segmentacion(error))
     case .success(let tramo):
-        // Con un hueco largo, las reglas estarían midiendo datos que no existen.
         guard tramo.huecoMaximoDeLaSenal <= parametros.huecoMaximoAceptable else {
             return .failure(.senalInterrumpida)
         }
@@ -55,7 +44,6 @@ func evaluarIntento(
     }
 }
 
-/// Un levantamiento completo, con su propio agarre y sin sueltas, que empieza después de la última suelta.
 private func levantamientoPosterior(
     a sueltas: [SueltaDeBarra],
     en secuencia: [Fotograma],
@@ -68,8 +56,6 @@ private func levantamientoPosterior(
     return tramo
 }
 
-/// Si se soltó la barra no hace falta mirar nada más: el intento es nulo. El tramo va desde que la tenía agarrada
-/// en el piso hasta un segundo después de soltarla.
 private func evaluacionNula(por suelta: SueltaDeBarra, en secuencia: [Fotograma]) -> EvaluacionDeIntento {
     let primero = secuencia.first?.timestamp ?? 0
     let ultimo = secuencia.last?.timestamp ?? suelta.tiempo

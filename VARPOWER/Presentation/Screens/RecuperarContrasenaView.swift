@@ -1,11 +1,5 @@
 import SwiftUI
 
-/// Pedido de recuperación de contraseña.
-///
-/// SIMULADO: la app guarda todo en el iPhone y todavía no tiene un servidor que mande mails, así que acá no se
-/// envía nada ni se cambia ninguna contraseña. La pantalla deja armado el flujo (correo → aviso) para conectarlo
-/// a un servicio de correo más adelante. El aviso es el mismo exista o no la cuenta, para no revelar quién está
-/// registrado.
 struct RecuperarContrasenaView: View {
     @State private var email = ""
     @State private var error: String?

@@ -87,7 +87,6 @@ struct LoginView: View {
         }
     }
 
-    /// No se dice cuál de los dos datos falló: así nadie puede averiguar qué correos tienen cuenta.
     static func ubicar(_ error: AuthError, correo: inout String?, contraseña: inout String?) {
         switch error {
         case .invalidEmail:

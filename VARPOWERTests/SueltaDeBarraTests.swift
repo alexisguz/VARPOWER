@@ -4,8 +4,6 @@ import Foundation
 import Testing
 @testable import VARPOWER
 
-/// Peso muerto sintético a 30 fps: tobillos en y = 0.05, hombros 0.30 sobre la cadera (escala 0.30).
-/// Con la barra en el piso las muñecas están en 0.20 (0.5 escalas sobre los tobillos).
 private struct Tramo {
     let segundos: Double
     let cadera: Double
@@ -40,7 +38,6 @@ private func secuencia(desde: (cadera: Double, barra: Double), _ tramos: [Tramo]
 private let agarre = Tramo(segundos: 1, cadera: 0.40, barra: 0.20)
 private let lockout = [Tramo(segundos: 1, cadera: 0.60, barra: 0.50), Tramo(segundos: 0.8, cadera: 0.60, barra: 0.50)]
 private let bajada = [Tramo(segundos: 0.6, cadera: 0.40, barra: 0.20), Tramo(segundos: 0.8, cadera: 0.40, barra: 0.20)]
-/// Manos a 0.5 escalas por encima de la cadera con el atleta de pie.
 private let paradoConLasManosArriba = [Tramo(segundos: 0.4, cadera: 0.55, barra: 0.70), Tramo(segundos: 1, cadera: 0.55, barra: 0.70)]
 
 @Suite("Barra soltada")
@@ -124,7 +121,6 @@ struct SueltaDeBarraTests {
 
     @Test("Manos apenas sobre la cadera, bajo el margen, no anulan")
     func bajoElMargen() {
-        // 0.06 / 0.30 = 0.2 escalas sobre la cadera (umbral 0.30).
         let datos = secuencia(desde: inicio, [agarre, Tramo(segundos: 0.4, cadera: 0.50, barra: 0.56), Tramo(segundos: 1, cadera: 0.50, barra: 0.56)])
 
         #expect(detectarSueltaDeBarra(datos).isEmpty)
@@ -141,8 +137,6 @@ struct SueltaDeBarraTests {
             #expect(evaluacion.suelta == nil)
         }
     }
-
-    // MARK: - Datos reales
 
     @Test("Video real nulo: se detecta la suelta alrededor de los 3.3 s")
     func videoRealNulo() throws {
@@ -180,7 +174,6 @@ struct SueltaDeBarraTests {
 
     @Test("La pantalla visual tampoco da veredicto si se pierde la señal")
     func pantallaVisualConHueco() {
-        // La sentadilla real, quitando un segundo de mediciones justo en la bajada.
         let filas = DatosReales.sentadillaValida.filter { $0[0] < 1.0 || $0[0] > 2.0 }
 
         let modelo = ModeloDeAnalisisVisual(extraccion: DatosReales.extraccion(filas), tipo: .sentadilla)
