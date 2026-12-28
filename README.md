@@ -52,14 +52,6 @@ xcodebuild test -project VARPOWER.xcodeproj -scheme VARPOWER \
 
 El proyecto tiene 334 pruebas automáticas. Un workflow de GitHub Actions las corre en cada Pull Request hacia `main`.
 
-## Alcance y límites del prototipo
-
-- La sentadilla evalúa dos reglas (profundidad y rebote); no mide el bloqueo de rodillas ni el movimiento de los pies.
-- La profundidad se calcula con los puntos articulares de cadera y rodilla que entrega Vision, no con la superficie del cuerpo.
-- Los umbrales se calibraron con una cantidad acotada de videos propios.
-- En press de banca el atleta debe marcar los discos y la cadera en un cuadro del video para poder obtener un veredicto válido.
-- No hay sincronización en la nube ni historial entre dispositivos.
-
 ## Flujo de trabajo
 
 - `main` siempre compila y pasa las pruebas.
