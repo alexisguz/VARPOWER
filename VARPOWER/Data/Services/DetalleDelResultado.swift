@@ -1,8 +1,5 @@
 import Foundation
 
-/// Lo que hace falta para volver a mostrar un resultado y que las violaciones guardadas no cuentan: el estado de
-/// cada regla (así no se da ninguna por cumplida por descarte), los avisos y los datos del tramo analizado.
-/// Se guarda como texto en `Intento.detalle`.
 struct DetalleDelResultado: Equatable {
     enum Estado: String, Codable {
         case cumple, noCumple, noEvaluable
@@ -13,7 +10,6 @@ struct DetalleDelResultado: Equatable {
         let estado: Estado
     }
 
-    /// En el orden en que las evaluó el motor de reglas.
     let reglas: [Regla]
     let advertencias: [AdvertenciaRegla]
     let repeticionesDetectadas: Int
@@ -35,8 +31,6 @@ struct DetalleDelResultado: Equatable {
     func reglas(en estado: Estado) -> [ReglaIPF] {
         reglas.filter { $0.estado == estado }.map(\.regla)
     }
-
-    // MARK: - Texto
 
     private struct Archivo: Codable {
         struct Regla: Codable {
@@ -73,7 +67,6 @@ struct DetalleDelResultado: Equatable {
         return String(data: datos, encoding: .utf8)
     }
 
-    /// nil si no hay texto o no se entiende por completo: es preferible no mostrar el detalle a mostrarlo a medias.
     init?(texto: String?) {
         guard let datos = texto?.data(using: .utf8),
               let archivo = try? JSONDecoder().decode(Archivo.self, from: datos),

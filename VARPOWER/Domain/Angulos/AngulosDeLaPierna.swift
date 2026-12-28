@@ -1,16 +1,6 @@
 import CoreGraphics
 import Foundation
 
-// MARK: - Ángulos de la cadera y la rodilla
-//
-// Se miden sobre UN solo lado del cuerpo: el que Vision ve mejor (en un video de costado, el más cercano a la cámara).
-//
-// - Cadera: hombro – cadera – rodilla. De pie, derecho, son 180°; con la espalda inclinada al despegar un peso muerto, mucho menos.
-// - Rodilla: cadera – rodilla – tobillo. Con la pierna estirada son 180°.
-//
-// Las coordenadas de Vision son una fracción del ancho y del alto de la imagen, y esas dos medidas no son iguales:
-// un ángulo calculado directamente sobre ellas sale deformado. Por eso se corrige con la proporción del video.
-
 enum LadoDelCuerpo: Equatable {
     case izquierdo, derecho
 
@@ -21,12 +11,10 @@ enum LadoDelCuerpo: Equatable {
 }
 
 struct AngulosDeLaPierna: Equatable {
-    /// En grados. nil si en ese cuadro no se detectaron las articulaciones necesarias.
     var cadera: Double?
     var rodilla: Double?
 }
 
-/// Los ángulos de todo el video, ya suavizados, para consultar el de cualquier instante.
 struct SerieDeAngulos: Equatable {
     let lado: LadoDelCuerpo
     private let tiemposDeCadera: [TimeInterval]
@@ -44,7 +32,6 @@ struct SerieDeAngulos: Equatable {
         self.rodilla = rodilla
     }
 
-    /// Los ángulos más cercanos a un instante. Cada uno es nil si no hay ninguna medición a menos de `tolerancia` segundos.
     func angulos(en tiempo: TimeInterval, tolerancia: TimeInterval = 0.2) -> AngulosDeLaPierna {
         AngulosDeLaPierna(
             cadera: Self.valor(en: tiempo, tiempos: tiemposDeCadera, valores: cadera, tolerancia: tolerancia),
@@ -60,10 +47,8 @@ struct SerieDeAngulos: Equatable {
 }
 
 enum MedidorDeAngulos {
-    /// Por debajo de esta confianza, Vision está adivinando: el punto no se usa para medir un ángulo.
     static let confianzaMinima = 0.3
 
-    /// El lado del cuerpo que Vision detectó con más confianza en todo el video (hombro, cadera, rodilla y tobillo).
     static func ladoMasVisible(_ fotogramas: [Fotograma]) -> LadoDelCuerpo {
         func total(_ lado: LadoDelCuerpo) -> Double {
             fotogramas.reduce(0) { suma, fotograma in
@@ -73,8 +58,6 @@ enum MedidorDeAngulos {
         return total(.derecho) > total(.izquierdo) ? .derecho : .izquierdo
     }
 
-    /// Los ángulos de un cuadro.
-    /// - Parameter aspecto: ancho / alto del video ya girado (un video vertical de iPhone 1080×1920 es 0,5625).
     static func angulos(_ fotograma: Fotograma, lado: LadoDelCuerpo, aspecto: Double) -> AngulosDeLaPierna {
         func punto(_ nombre: NombreArticulacion) -> CGPoint? {
             guard let p = fotograma.puntos[nombre], (fotograma.confianzas[nombre] ?? 0) >= confianzaMinima else { return nil }
@@ -90,7 +73,6 @@ enum MedidorDeAngulos {
         )
     }
 
-    /// Los ángulos de todo el video, suavizados con una mediana móvil (si no, el número tiembla en cada cuadro).
     static func serie(
         _ fotogramas: [Fotograma],
         lado: LadoDelCuerpo? = nil,

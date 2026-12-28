@@ -1,8 +1,5 @@
 import Foundation
 
-/// Recuerda el tramo que el atleta eligió en cada video (`<id>.recorte.json`, junto al archivo del video), para
-/// no tener que recortarlo de nuevo al volver a analizar. El video original nunca se modifica.
-/// Eliminar el video borra también este archivo.
 nonisolated struct AlmacenDeRecorte {
     private struct Guardado: Codable {
         var inicio: Double
@@ -15,7 +12,6 @@ nonisolated struct AlmacenDeRecorte {
         directorio.appending(path: "\(idDelVideo.uuidString).recorte.json")
     }
 
-    /// - Parameter rango: El tramo elegido; nil (todo el video) borra el recorte que hubiera.
     func guardar(_ rango: ClosedRange<TimeInterval>?, para idDelVideo: UUID) throws {
         let destino = url(para: idDelVideo)
         guard let rango else {
@@ -35,7 +31,6 @@ nonisolated struct AlmacenDeRecorte {
         try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: destino.path)
     }
 
-    /// nil si no hay recorte guardado o el archivo está dañado.
     func cargar(para idDelVideo: UUID) -> ClosedRange<TimeInterval>? {
         guard let datos = try? Data(contentsOf: url(para: idDelVideo)),
               let guardado = try? JSONDecoder().decode(Guardado.self, from: datos),

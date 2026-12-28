@@ -3,8 +3,6 @@ import Foundation
 import Testing
 @testable import VARPOWER
 
-/// Regla del rebote en el fondo de la sentadilla (medida sobre la cadera).
-/// Las curvas están en escalas corporales (distancia hombro-cadera): de pie = 2.0, fondo = 1.0.
 @Suite("Rebote en el fondo de la sentadilla")
 struct ReboteSentadillaTests {
 
@@ -16,13 +14,11 @@ struct ReboteSentadillaTests {
 
     private static let fps = 30.0
 
-    /// Ruido determinista en [-1, 1].
     private static func ruido(_ indice: Int) -> Double {
         let x = sin(Double(indice) * 12.9898) * 43758.5453
         return (x - x.rounded(.down)) * 2 - 1
     }
 
-    /// Fotogramas a 30 fps. Cadera a `altura * 0.3 * tamaño`, hombros 0.3 * tamaño más arriba, rodillas fijas.
     private func sentadilla(
         _ tramos: [Tramo],
         ruido amplitud: Double = 0,
@@ -54,14 +50,11 @@ struct ReboteSentadillaTests {
         return fotogramas
     }
 
-    /// De pie 1 s, baja 1.5 s, pausa 0.3 s en el fondo, sube 1.2 s hasta 2.0 y queda de pie 1 s.
     private let sentadillaLimpia = [
         Tramo(segundos: 1.0, desde: 2, hasta: 2), Tramo(segundos: 1.5, desde: 2, hasta: 1),
         Tramo(segundos: 0.3, desde: 1, hasta: 1), Tramo(segundos: 1.2, desde: 1, hasta: 2),
         Tramo(segundos: 1.0, desde: 2, hasta: 2)
     ]
-
-    // MARK: - Lo que NO es rebote
 
     @Test("Una sentadilla limpia no tiene rebote")
     func limpia() {
@@ -78,27 +71,21 @@ struct ReboteSentadillaTests {
 
     @Test("El temblor sobre un tramo plano (pausa larga en el fondo) no es rebote")
     func temblorEnUnaPausaLarga() throws {
-        // Es el caso que exige la tolerancia: sin pendiente que tape el ruido, el temblor genera
-        // subidas y bajadas pequeñas. En el video real el ruido en reposo fue de ±1-2% de la escala.
         let pausaLarga = [
             Tramo(segundos: 1.0, desde: 2, hasta: 2), Tramo(segundos: 1.5, desde: 2, hasta: 1),
             Tramo(segundos: 2.0, desde: 1, hasta: 1), Tramo(segundos: 1.2, desde: 1, hasta: 2),
             Tramo(segundos: 1.0, desde: 2, hasta: 2)
         ]
 
-        // Ruido de ±2% (el nivel real): queda con buen margen bajo el límite de 5%.
         let normal = try #require(medirReboteDeLaCadera(sentadilla(pausaLarga, ruido: 0.02)))
         #expect(normal.peorCaida < 0.04, "peor caída \(normal.peorCaida)")
         #expect(verificarRebote(sentadilla(pausaLarga, ruido: 0.02)) == nil)
 
-        // Ruido de ±3%: es el LÍMITE. La peor caída medida ronda el 4.9%, justo bajo la tolerancia de 5%.
-        // Si este caso empieza a fallar al ajustar la regla, hay que revisar la tolerancia con video real.
         #expect(verificarRebote(sentadilla(pausaLarga, ruido: 0.03)) == nil)
     }
 
     @Test("Un cuadro suelto donde Vision ubicó mal la cadera no es rebote")
     func cuadroErroneo() {
-        // En plena subida (a 3.0 s), un cuadro donde la cadera "salta" muy abajo.
         let secuencia = sentadilla(sentadillaLimpia, cuadroErroneo: (instante: 3.0, altura: 0.2))
 
         #expect(verificarRebote(secuencia) == nil)
@@ -118,7 +105,7 @@ struct ReboteSentadillaTests {
     func trabaEnLaSubida() {
         let conTraba = [
             Tramo(segundos: 1.0, desde: 2, hasta: 2), Tramo(segundos: 1.5, desde: 2, hasta: 1),
-            Tramo(segundos: 0.8, desde: 1, hasta: 1.5), Tramo(segundos: 0.4, desde: 1.5, hasta: 1.5),   // pausa a mitad de camino
+            Tramo(segundos: 0.8, desde: 1, hasta: 1.5), Tramo(segundos: 0.4, desde: 1.5, hasta: 1.5),
             Tramo(segundos: 0.8, desde: 1.5, hasta: 2)
         ]
 
@@ -128,7 +115,7 @@ struct ReboteSentadillaTests {
     @Test("Lo que pasa después de ponerse de pie no es rebote (aunque el video no esté recortado)")
     func movimientoPosterior() {
         let conPosterior = sentadillaLimpia + [
-            Tramo(segundos: 0.25, desde: 2, hasta: 1.6),   // se agacha rápido a soltar el peso
+            Tramo(segundos: 0.25, desde: 2, hasta: 1.6),
             Tramo(segundos: 0.5, desde: 1.6, hasta: 1.6),
             Tramo(segundos: 0.6, desde: 1.6, hasta: 2)
         ]
@@ -138,18 +125,15 @@ struct ReboteSentadillaTests {
 
     @Test("El balanceo de un solo cuadro estando de pie no es rebote")
     func balanceoDeUnCuadro() {
-        // Es lo que pasaba en el video real: la cadera baja un 5% en un cuadro, ya de pie y quieto.
         let secuencia = sentadilla(sentadillaLimpia, cuadroErroneo: (instante: 4.3, altura: 1.9))
 
         #expect(verificarRebote(secuencia) == nil)
     }
 
-    // MARK: - Lo que SÍ es rebote
-
     private let conRebote = [
         Tramo(segundos: 1.0, desde: 2, hasta: 2), Tramo(segundos: 1.5, desde: 2, hasta: 1),
-        Tramo(segundos: 0.4, desde: 1, hasta: 1.3),   // empieza a subir...
-        Tramo(segundos: 0.4, desde: 1.3, hasta: 1.1), // ...y vuelve a bajar: rebote
+        Tramo(segundos: 0.4, desde: 1, hasta: 1.3),
+        Tramo(segundos: 0.4, desde: 1.3, hasta: 1.1),
         Tramo(segundos: 1.2, desde: 1.1, hasta: 2), Tramo(segundos: 1.0, desde: 2, hasta: 2)
     ]
 
@@ -159,7 +143,7 @@ struct ReboteSentadillaTests {
 
         #expect(verificarRebote(secuencia) == .reboteEnFondo)
         let medicion = try #require(medirReboteDeLaCadera(secuencia))
-        #expect(abs(medicion.peorCaida - 0.2) < 0.03, "peorCaida = \(medicion.peorCaida)")   // bajó de 1.3 a 1.1
+        #expect(abs(medicion.peorCaida - 0.2) < 0.03, "peorCaida = \(medicion.peorCaida)")
         #expect(medicion.tiempoDeLaCaida > 3.0 && medicion.tiempoDeLaCaida < 3.5)
     }
 
@@ -181,7 +165,7 @@ struct ReboteSentadillaTests {
 
     @Test("Un rebote se detecta aunque el video termine antes de volver a pararse")
     func reboteConVideoCortado() {
-        let cortado = Array(conRebote.prefix(4))   // termina justo después de volver a bajar
+        let cortado = Array(conRebote.prefix(4))
 
         #expect(verificarRebote(sentadilla(cortado)) == .reboteEnFondo)
     }
@@ -192,27 +176,23 @@ struct ReboteSentadillaTests {
         #expect(verificarRebote(sentadilla(sentadillaLimpia, ruido: 0.02, tamaño: 0.4)) == nil)
     }
 
-    // MARK: - Medición
-
     @Test("La medición informa el fondo y el momento en que vuelve a estar de pie")
     func mediciones() throws {
         let medicion = try #require(medirReboteDeLaCadera(sentadilla(sentadillaLimpia)))
 
-        #expect(abs(medicion.tiempoDelFondo - 2.5) < 0.4)   // el fondo va de 2.5 a 2.8 s
+        #expect(abs(medicion.tiempoDelFondo - 2.5) < 0.4)
         let retorno = try #require(medicion.tiempoDelRetorno)
-        #expect(retorno > 3.8 && retorno < 4.2)             // vuelve a pie hacia los 4.0 s
+        #expect(retorno > 3.8 && retorno < 4.2)
     }
 
     @Test("Si el video termina antes de volver a pararse, no hay momento de retorno")
     func sinRetorno() throws {
-        let cortado = Array(sentadillaLimpia.prefix(3))   // termina en el fondo
+        let cortado = Array(sentadillaLimpia.prefix(3))
 
         let medicion = try #require(medirReboteDeLaCadera(sentadilla(cortado + [Tramo(segundos: 0.5, desde: 1, hasta: 1.3)])))
 
         #expect(medicion.tiempoDelRetorno == nil)
     }
-
-    // MARK: - Datos insuficientes
 
     @Test("Sin datos suficientes no se puede medir el rebote")
     func datosInsuficientes() {

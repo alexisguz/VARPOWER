@@ -3,16 +3,8 @@ import Foundation
 import Vision
 @testable import VARPOWER
 
-/// Posiciones REALES de articulaciones detectadas por Vision en dos videos de sentadilla grabados con un iPhone.
-/// Son solo coordenadas (no hay imágenes ni video): las 6 articulaciones que usa la sentadilla, normalizadas
-/// y con su confianza, tal como las entrega `ExtractorVision`. Sirven para probar las reglas con datos reales,
-/// no con curvas inventadas.
-///
-/// Cada fila: [timestamp, (x, y, confianza) de: cadera izq., cadera der., rodilla izq., rodilla der., hombro izq., hombro der.]
 enum DatosReales {
 
-    /// Video de 5.8 s, sentadilla correcta y profunda, sin rebote. Después del lockout el atleta se queda
-    /// de pie, balanceándose apenas (de ahí salió el falso rebote de la primera versión de la regla).
     static let sentadillaValida: [[Double]] = [[0.0000, 0.5522, 0.4226, 0.677, 0.4357, 0.4235, 0.598, 0.5478, 0.2828, 0.749, 0.4054, 0.3152, 0.556, 0.5887, 0.5842, 0.761, 0.4375, 0.6007, 0.711],
 [0.0383, 0.5468, 0.4231, 0.682, 0.4317, 0.4271, 0.616, 0.5467, 0.2844, 0.727, 0.4019, 0.3180, 0.550, 0.5876, 0.5827, 0.776, 0.4319, 0.6001, 0.716],
 [0.0717, 0.5420, 0.4229, 0.654, 0.4275, 0.4243, 0.602, 0.5453, 0.2898, 0.704, 0.3988, 0.3158, 0.498, 0.5908, 0.5798, 0.744, 0.4292, 0.5987, 0.704],
@@ -189,8 +181,6 @@ enum DatosReales {
 [5.7750, 0.6648, 0.4405, 0.610, 0.5429, 0.4460, 0.585, 0.6764, 0.2813, 0.752, 0.5316, 0.2955, 0.574, 0.7065, 0.6128, 0.688, 0.5397, 0.6348, 0.747],
 [5.8083, 0.6643, 0.4405, 0.617, 0.5421, 0.4460, 0.576, 0.6763, 0.2812, 0.750, 0.5313, 0.2955, 0.605, 0.7065, 0.6129, 0.697, 0.5420, 0.6351, 0.717]]
 
-    /// Video de 4.8 s, sentadilla con un REBOTE real: sale rápido del fondo, sube casi hasta el 70% y vuelve
-    /// a bajar antes de terminar de subir.
     static let sentadillaConRebote: [[Double]] = [[0.0000, 0.5419, 0.4478, 0.632, 0.4260, 0.4474, 0.637, 0.5349, 0.3157, 0.796, 0.3772, 0.3238, 0.731, 0.5638, 0.6198, 0.808, 0.3891, 0.6335, 0.784],
 [0.0567, 0.5420, 0.4489, 0.620, 0.4246, 0.4489, 0.625, 0.5382, 0.3202, 0.805, 0.3783, 0.3235, 0.757, 0.5626, 0.6195, 0.804, 0.3885, 0.6348, 0.783],
 [0.0900, 0.5411, 0.4476, 0.628, 0.4228, 0.4479, 0.631, 0.5389, 0.3201, 0.817, 0.3779, 0.3230, 0.755, 0.5623, 0.6196, 0.803, 0.3889, 0.6353, 0.771],
@@ -335,7 +325,6 @@ enum DatosReales {
 [4.7267, 0.6329, 0.4474, 0.677, 0.5010, 0.4438, 0.617, 0.6719, 0.3229, 0.815, 0.4543, 0.3197, 0.782, 0.6459, 0.6377, 0.587, 0.4867, 0.6539, 0.779],
 [4.7600, 0.6424, 0.4490, 0.640, 0.5072, 0.4481, 0.657, 0.6743, 0.3222, 0.818, 0.4678, 0.3256, 0.792, 0.6652, 0.6366, 0.614, 0.4941, 0.6549, 0.770]]
 
-    /// Reconstruye lo que entrega el extractor de poses.
     static func extraccion(_ filas: [[Double]]) -> ExtraccionDePoses {
         let articulaciones: [VNHumanBodyPoseObservation.JointName] = [.leftHip, .rightHip, .leftKnee, .rightKnee, .leftShoulder, .rightShoulder]
         let muestras = filas.map { fila in

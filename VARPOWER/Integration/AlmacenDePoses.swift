@@ -1,29 +1,18 @@
 import Foundation
 import Vision
 
-/// Formato en disco de las posiciones detectadas en un video (JSON).
-/// Se guardan solo las 12 articulaciones del motor, con el NOMBRE del dominio (no el de Vision), para que el
-/// archivo siga siendo legible si cambia la API de Vision.
 nonisolated struct PosesGuardadas: Codable, Equatable {
     var version = 1
     var cuadrosAnalizados: Int
-    /// Segundos del video que se analizaron, si se pidió un rango. nil = todo el video.
     var rangoAnalizado: [Double]?
     var muestras: [Muestra]
 
     nonisolated struct Muestra: Codable, Equatable {
-        /// Segundos desde el inicio del video.
         var t: Double
-        /// Nombre de la articulación -> [x, y, confianza]. Coordenadas normalizadas de Vision (origen abajo a la izquierda).
         var j: [String: [Double]]
     }
 }
 
-/// Guarda y recupera las posiciones detectadas de cada video, junto al archivo del video
-/// (`<id>.poses.json`). Así la pantalla de análisis no necesita volver a pasar el video por Vision.
-///
-/// Las posiciones son datos personales (el movimiento del atleta): se protegen igual que el video
-/// (`FileProtectionType.complete`) y se excluyen del backup de iCloud.
 nonisolated struct AlmacenDePoses {
     let directorio: URL
 
@@ -48,12 +37,10 @@ nonisolated struct AlmacenDePoses {
         try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: destino.path)
     }
 
-    /// nil si no hay archivo o está dañado (se trata igual: no hay análisis guardado).
     func cargar(para idDelVideo: UUID) -> ExtraccionDePoses? {
         leer(para: idDelVideo).map(Self.decodificar)
     }
 
-    /// El recorte con el que se extrajeron las posiciones guardadas. nil = todo el video.
     func cargarRango(para idDelVideo: UUID) -> ClosedRange<TimeInterval>? {
         rangoGuardado(leer(para: idDelVideo)?.rangoAnalizado)
     }
@@ -68,8 +55,6 @@ nonisolated struct AlmacenDePoses {
     func eliminar(para idDelVideo: UUID) {
         try? FileManager.default.removeItem(at: url(para: idDelVideo))
     }
-
-    // MARK: - Conversión
 
     static func codificar(_ extraccion: ExtraccionDePoses, rango: ClosedRange<TimeInterval>?) -> PosesGuardadas {
         let muestras = extraccion.muestras.map { muestra in

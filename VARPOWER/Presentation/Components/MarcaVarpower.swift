@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// El logo de VARPOWER: una V blanca atravesada por una barra con discos. Es el mismo dibujo que el ícono de la
-/// app, hecho con formas para que se vea nítido a cualquier tamaño. Mide 904 × 715 en el dibujo original.
 struct LogoVarpower: View {
     var body: some View {
         ZStack {
@@ -13,8 +11,6 @@ struct LogoVarpower: View {
     }
 }
 
-/// Coordenadas del dibujo original (ícono de 1024 × 1024), con el origen en la esquina de arriba a la izquierda
-/// del logo: x desde 60 e y desde 134.
 private enum Dibujo {
     static let ancho: CGFloat = 904
     static let alto: CGFloat = 715
@@ -52,16 +48,15 @@ private struct BarraDelLogo: Shape {
             )
         }
         var path = Path()
-        path.addPath(caja(60, 307, 904, 34, 17))      // la barra
-        path.addPath(caja(150, 134, 58, 380, 12))     // disco grande izquierdo
-        path.addPath(caja(104, 194, 36, 260, 10))     // disco chico izquierdo
-        path.addPath(caja(816, 134, 58, 380, 12))     // disco grande derecho
-        path.addPath(caja(884, 194, 36, 260, 10))     // disco chico derecho
+        path.addPath(caja(60, 307, 904, 34, 17))
+        path.addPath(caja(150, 134, 58, 380, 12))
+        path.addPath(caja(104, 194, 36, 260, 10))
+        path.addPath(caja(816, 134, 58, 380, 12))
+        path.addPath(caja(884, 194, 36, 260, 10))
         return path
     }
 }
 
-/// El logo con el nombre de la app al lado.
 struct MarcaVarpower: View {
     var grande = false
 

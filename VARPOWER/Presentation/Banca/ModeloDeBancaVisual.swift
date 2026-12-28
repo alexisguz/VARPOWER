@@ -1,8 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// Todo lo que necesita el visor para un press de banca, calculado a partir del seguimiento guardado.
-/// Es un tipo puro (sin SwiftUI ni AVFoundation) para poder probarlo con datos reales.
 struct ModeloDeBancaVisual: DatosDelGrafico {
     let seguimiento: SeguimientoDeBanca
     let curva: [MuestraDeAltura]
@@ -10,7 +8,6 @@ struct ModeloDeBancaVisual: DatosDelGrafico {
     let marcas: [MarcaDeAnalisis]
     let duracion: TimeInterval
     let rango: ClosedRange<TimeInterval>?
-    /// El recorrido del disco cercano (el de la barra) y su velocidad.
     let disco: DatosDelDisco?
 
     init(seguimiento: SeguimientoDeBanca, duracionDelVideo: TimeInterval? = nil, rango: ClosedRange<TimeInterval>? = nil) {
@@ -36,14 +33,11 @@ struct ModeloDeBancaVisual: DatosDelGrafico {
 
     var nombreDeLaCurva: String { "Altura del disco" }
 
-    /// Un recuadro para dibujar sobre el video.
     struct Recuadro: Equatable {
         let objeto: PasoDeMarcado
         let caja: CGRect
     }
 
-    /// Dónde estaba cada objeto seguido en un instante. Si en ese momento no había dato (antes de la marca, o porque
-    /// se perdió), no se dibuja.
     func recuadros(en tiempo: TimeInterval, tolerancia: TimeInterval = 0.1) -> [Recuadro] {
         let series: [(PasoDeMarcado, [PosicionSeguida])] = [
             (.discoCercano, seguimiento.discoCercano),
@@ -71,7 +65,6 @@ struct ModeloDeBancaVisual: DatosDelGrafico {
         }
     }
 
-    /// Los números detrás del veredicto, para poder discutirlo mirando el video.
     private static func mediciones(_ evaluado: EvaluacionDeBanca) -> [String] {
         func porcentaje(_ medicion: Double?) -> String {
             medicion.map { "\(Int(($0 * 100).rounded()))%" } ?? "sin dato"

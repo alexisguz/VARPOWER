@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Lista de condiciones que se van tildando mientras la persona escribe (contraseña, nombre de usuario).
 struct ListaDeRequisitos: View {
     let requisitos: [ValidationService.Requisito]
 
@@ -22,7 +21,6 @@ struct ListaDeRequisitos: View {
     }
 }
 
-/// Dos o tres opciones en una fila, la elegida con relleno rojo (como el selector de sexo).
 struct SelectorSegmentado<Opcion: Identifiable & Hashable>: View {
     let titulo: String
     let opciones: [Opcion]

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Grabar con guía: ARKit marca en el piso dónde pararse y Vision avisa si se detecta al atleta.
 struct ModoGuiadoView: View {
     let alGrabar: (URL) -> Void
     let alCerrar: () -> Void
@@ -39,7 +38,6 @@ struct ModoGuiadoView: View {
     private var contenido: some View {
         VStack(spacing: 8) {
             barraSuperior
-            // La imagen se muestra entera (9:16): lo que se ve es lo que se graba. Los controles van encima.
             VistaAR(sesion: modelo.camara.sesion) { modelo.ubicarMarca(en: $0) }
                 .overlay { esqueleto }
                 .overlay(alignment: .top) { aviso.padding(8) }

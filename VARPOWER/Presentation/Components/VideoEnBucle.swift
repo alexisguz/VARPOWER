@@ -1,8 +1,6 @@
 import AVFoundation
 import SwiftUI
 
-/// Un video que se repite sin parar, sin sonido y sin controles, llenando el espacio (recorta lo que sobra).
-/// Es decorativo: VoiceOver lo ignora.
 struct VideoEnBucle: UIViewRepresentable {
     let url: URL
     var pausado = false

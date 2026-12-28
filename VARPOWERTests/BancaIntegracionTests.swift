@@ -4,12 +4,10 @@ import Foundation
 import Testing
 @testable import VARPOWER
 
-/// Seguidor falso: devuelve un seguimiento ya armado (Vision no se puede usar en los tests).
 nonisolated struct SeguidorFalso: SeguidorDeBanca {
     let seguimiento: SeguimientoDeBanca
 
     func seguir(en url: URL, marcas: MarcasDeBanca, hasta: TimeInterval?, fpsMaximo: Double) async throws -> SeguimientoDeBanca {
-        // Como el real: no entrega posiciones posteriores al final pedido.
         guard let hasta else { return seguimiento }
         return SeguimientoDeBanca(
             diametroDelDisco: seguimiento.diametroDelDisco,
@@ -153,7 +151,7 @@ struct AnalizarBancaTests {
             try await analizador.analizarBanca(video, marcas: marcasDePrueba)
         }
         #expect(video.intento == nil)
-        #expect(analizador.almacenDeBanca.existe(para: video.id))   // para poder ver por qué
+        #expect(analizador.almacenDeBanca.existe(para: video.id))
     }
 }
 
@@ -213,7 +211,6 @@ struct MarcadoDeBancaTests {
         #expect(marcado == MarcadoDeBanca())
     }
 
-    // El video ocupa un rectángulo de 200×400 que empieza en (50, 10) de la vista.
     private let video = CGRect(x: 50, y: 10, width: 200, height: 400)
 
     @Test("Un arrastre en la pantalla se convierte a coordenadas con el origen abajo, en cualquier dirección")
@@ -240,7 +237,6 @@ struct MarcadoDeBancaTests {
     }
 }
 
-/// La app ya instalada tiene la base en la versión 1 del modelo: abrirla con la versión 2 no puede fallar.
 @MainActor
 @Suite("Migración del modelo de datos", .serialized)
 struct MigracionDelModeloTests {
@@ -257,7 +253,6 @@ struct MigracionDelModeloTests {
         defer { try? FileManager.default.removeItem(at: carpeta) }
         let base = carpeta.appending(path: "base.sqlite")
 
-        // Se escribe con el modelo viejo, usando objetos genéricos para no mezclar las clases de las dos versiones.
         for entidad in versionUno.entities { entidad.managedObjectClassName = "NSManagedObject" }
         let viejo = NSPersistentStoreCoordinator(managedObjectModel: versionUno)
         let almacenViejo = try viejo.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: base)

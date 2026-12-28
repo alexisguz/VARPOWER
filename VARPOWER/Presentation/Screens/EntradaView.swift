@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// La primera pantalla: un video de levantamientos arriba, de borde a borde, que se funde con el fondo, y debajo
-/// la marca, la frase y el botón Comenzar.
 struct EntradaView: View {
     let onComenzar: () -> Void
 
@@ -45,14 +43,12 @@ struct EntradaView: View {
     @ViewBuilder
     private var video: some View {
         if let urlDelVideo {
-            // Con "Reducir movimiento" activado, o con la app en segundo plano, el video queda quieto.
             VideoEnBucle(url: urlDelVideo, pausado: sinMovimiento || faseDeLaApp != .active)
         } else {
             AppTheme.cardBackground
         }
     }
 
-    /// Funde el borde de abajo del video con el fondo, para que el texto se lea sobre un fondo liso.
     private var desvanecido: some View {
         LinearGradient(
             colors: [AppTheme.background.opacity(0), AppTheme.background],

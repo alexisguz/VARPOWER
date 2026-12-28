@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// El botón principal de una pantalla (uno solo por pantalla): relleno, con letra blanca sobre un rojo que llega a 5,5:1.
 struct PrimaryButton: View {
     let title: String
     var icono: String?
@@ -22,7 +21,6 @@ struct PrimaryButton: View {
     }
 }
 
-/// Segunda acción de una pantalla cuando hay dos del mismo peso: con contorno, sin relleno.
 struct SecondaryButton: View {
     let title: String
     var icono: String?
@@ -43,7 +41,6 @@ struct SecondaryButton: View {
     }
 }
 
-/// Acción secundaria de una pantalla (cancelar, volver, ir a otra pantalla): solo texto, con zona táctil de 44 pt.
 struct SecondaryTextButton: View {
     let title: String
     var icono: String?

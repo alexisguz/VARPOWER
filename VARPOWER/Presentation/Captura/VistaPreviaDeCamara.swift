@@ -6,7 +6,6 @@ final class VistaPreviaUIKit: UIView {
     var capa: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
 }
 
-/// Lo que ve la cámara, llenando la pantalla.
 struct VistaPreviaDeCamara: UIViewRepresentable {
     let sesion: AVCaptureSession
 

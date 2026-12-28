@@ -1,8 +1,6 @@
 import SwiftUI
 import CoreData
 
-/// Registro del atleta en seis pasos: acceso, sexo, nacimiento, altura y peso, mejores levantamientos y
-/// sobre vos. Los dos últimos se pueden omitir. La lógica vive en `ModeloDeRegistro`.
 struct RegistroView: View {
     @Environment(\.managedObjectContext) private var context
     @State private var modelo = ModeloDeRegistro()
@@ -52,8 +50,6 @@ struct RegistroView: View {
         }
     }
 
-    // MARK: - Encabezado: volver, progreso, omitir
-
     private var encabezado: some View {
         HStack(spacing: 16) {
             Button(action: volver) {
@@ -73,14 +69,11 @@ struct RegistroView: View {
                     .foregroundStyle(AppTheme.textSecondary)
                     .frame(width: 56, height: 44, alignment: .trailing)
             } else {
-                // Mantiene el lugar para que la barra no cambie de largo entre pasos.
                 Color.clear.frame(width: 56, height: 44)
             }
         }
         .padding(.top, 8)
     }
-
-    // MARK: - Acciones
 
     private func volver() {
         if !modelo.retroceder() { onCancelar() }

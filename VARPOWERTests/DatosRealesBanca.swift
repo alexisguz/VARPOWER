@@ -1,14 +1,8 @@
 import Foundation
 @testable import VARPOWER
 
-/// Trayectorias REALES que produjo `SeguidorVision` (corrido en una Mac) sobre cuatro videos de press de banca,
-/// grabados casi de costado con la misma cámara. Son solo coordenadas: no hay imágenes.
-/// Las marcas se hicieron en el primer cuadro de cada video.
-///
-/// Cada fila: tiempo, centroX, centroY, ancho, alto, confianza.
 enum DatosRealesBanca {
 
-    /// IMG_6193. Pausa clara en el pecho (el atleta estima 1 s). Intento válido.
     static let pausaClara = SeguimientoDeBanca(
         diametroDelDisco: 0.16406,
         discoCercano: filas(pausaClara_discoCercano),
@@ -295,7 +289,6 @@ enum DatosRealesBanca {
     11.855 0.5350 0.4322 0.1681 0.0443 0.94 11.888 0.5348 0.4321 0.1683 0.0441 0.94 11.922 0.5349 0.4319 0.1687 0.0437 0.94
     """
 
-    /// IMG_6194. Toca el pecho y sube, sin pausa.
     static let tocarYSubir = SeguimientoDeBanca(
         diametroDelDisco: 0.16406,
         discoCercano: filas(tocarYSubir_discoCercano),
@@ -537,7 +530,6 @@ enum DatosRealesBanca {
     9.872 0.4896 0.4326 0.1826 0.0381 0.80 9.905 0.4885 0.4321 0.1835 0.0372 0.65 9.938 0.4857 0.4315 0.1829 0.0363 0.59 9.972 0.4819 0.4308 0.1812 0.0354 0.58
     """
 
-    /// IMG_6195. Pausa corta y glúteos despegados al empujar, con una ayudante en la cabecera.
     static let gluteoLevantado = SeguimientoDeBanca(
         diametroDelDisco: 0.16406,
         discoCercano: filas(gluteoLevantado_discoCercano),
@@ -926,7 +918,6 @@ enum DatosRealesBanca {
     16.465 0.5679 0.4237 0.1019 0.0246 0.79 16.498 0.5663 0.4230 0.0983 0.0241 0.76
     """
 
-    /// IMG_6196. Pausa válida; al subir baja a propósito los dos lados y después termina el empuje.
     static let descensoAlSubir = SeguimientoDeBanca(
         diametroDelDisco: 0.16406,
         discoCercano: filas(descensoAlSubir_discoCercano),

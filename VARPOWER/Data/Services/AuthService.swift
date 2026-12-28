@@ -33,7 +33,6 @@ enum AuthError: LocalizedError {
     }
 }
 
-/// Los datos del perfil que el atleta puede omitir al registrarse. Los pesos van siempre en kilos.
 struct PerfilDelAtleta: Equatable {
     var alturaCm: Double?
     var usaLibras = false
@@ -45,8 +44,6 @@ struct PerfilDelAtleta: Equatable {
     var mejorBancaKg: Double?
 }
 
-/// Implementa los criterios de aceptación de HU-001 (Registro del atleta en la aplicación)
-/// y el login necesario para la Pantalla de Login (Ilustración 5).
 struct AuthService {
     let context: NSManagedObjectContext
 
@@ -121,14 +118,12 @@ struct AuthService {
         return atleta
     }
 
-    /// Si ya hay una cuenta con ese correo (sin distinguir mayúsculas).
     func correoYaRegistrado(_ email: String) throws -> Bool {
         let request: NSFetchRequest<Atleta> = Atleta.fetchRequest()
         request.predicate = NSPredicate(format: "email ==[c] %@", email.trimmingCharacters(in: .whitespacesAndNewlines))
         return try context.count(for: request) > 0
     }
 
-    /// Si ya hay una cuenta con ese nombre de usuario (sin distinguir mayúsculas).
     func usuarioYaRegistrado(_ usuario: String) throws -> Bool {
         let request: NSFetchRequest<Atleta> = Atleta.fetchRequest()
         request.predicate = NSPredicate(format: "usuario ==[c] %@", usuario)

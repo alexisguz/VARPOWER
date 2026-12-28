@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// Una parte del cuerpo que el análisis necesita ver.
 enum ParteDelCuerpo: CaseIterable, Equatable, Sendable {
     case hombros, muñecas, cadera, rodillas, tobillos
 
@@ -26,17 +25,13 @@ enum ParteDelCuerpo: CaseIterable, Equatable, Sendable {
     }
 }
 
-/// Dice, antes de grabar, si lo que se ve alcanza para analizar el levantamiento.
 enum EncuadreDelAtleta: Equatable, Sendable {
     case sinAtleta
     case faltan([ParteDelCuerpo])
-    /// Se ve todo, pero alguna parte está pegada al borde: con el movimiento se va a salir.
     case muyAlBorde
     case completo
-    /// El levantamiento no se analiza con la pose del cuerpo (press de banca).
     case noSeEvalua
 
-    /// Lo que el motor de reglas necesita en cada levantamiento. nil = no usa la pose.
     static func partesNecesarias(para tipo: TipoLevantamiento) -> [ParteDelCuerpo]? {
         switch tipo {
         case .sentadilla: return [.hombros, .cadera, .rodillas, .tobillos]
@@ -45,8 +40,6 @@ enum EncuadreDelAtleta: Equatable, Sendable {
         }
     }
 
-    /// De costado un lado del cuerpo tapa al otro: alcanza con ver UNO de los dos.
-    /// - Parameter margen: fracción del cuadro, desde cada borde, que se considera "al borde".
     static func evaluar(_ fotograma: Fotograma?, tipo: TipoLevantamiento,
                         confianzaMinima: Double = 0.3, margen: CGFloat = 0.03) -> EncuadreDelAtleta {
         guard let partes = partesNecesarias(para: tipo) else { return .noSeEvalua }
@@ -81,7 +74,6 @@ enum EncuadreDelAtleta: Equatable, Sendable {
     }
 }
 
-/// Evita que el aviso parpadee: un estado nuevo se muestra recién cuando se repite varias veces seguidas.
 struct EncuadreEstable: Sendable {
     private(set) var actual: EncuadreDelAtleta = .sinAtleta
     private var candidato: EncuadreDelAtleta?

@@ -4,15 +4,13 @@ import Foundation
 import Testing
 @testable import VARPOWER
 
-/// Tests de VideoService: importar videos al almacenamiento de la app y registrarlos en Core Data.
-// Mismo motivo que CoreDataModelTests: viewContext en el hilo principal, de a un test a la vez.
 @MainActor
 @Suite("Tests de VideoService", .serialized)
 struct VideoServiceTests {
 
     let context: NSManagedObjectContext
     let atleta: Atleta
-    let carpetaDeTrabajo: URL   // aislada por test: origen de los archivos y destino de los videos
+    let carpetaDeTrabajo: URL
     let directorioDeVideos: URL
 
     init() throws {
@@ -33,15 +31,11 @@ struct VideoServiceTests {
         try context.save()
     }
 
-    // MARK: - Ayudas
-
-    /// Medidor falso: devuelve siempre la misma duración (nil = "no es un video").
     private struct MedidorFijo: MedidorDeVideo {
         let valor: Double?
         func duracion(de url: URL) async -> Double? { valor }
     }
 
-    /// Servicio con una duración inyectada, para no depender de AVFoundation.
     private func servicio(duracion: Double?) -> VideoService {
         VideoService(context: context, directorio: directorioDeVideos, medidor: MedidorFijo(valor: duracion))
     }
@@ -52,7 +46,6 @@ struct VideoServiceTests {
         return url
     }
 
-    /// Video real de 1 segundo (negro, 64x64, 10 fps) generado con AVAssetWriter.
     private func crearVideoReal(segundos: Int = 1) async throws -> URL {
         let url = carpetaDeTrabajo.appending(path: "real-\(UUID().uuidString).mov")
         let escritor = try AVAssetWriter(outputURL: url, fileType: .mov)
@@ -80,8 +73,6 @@ struct VideoServiceTests {
         return url
     }
 
-    // MARK: - Importar
-
     @Test("Importar copia el archivo, crea el Video y deja el original")
     func importarCopiaYRegistra() async throws {
         let origen = try archivoFalso(nombre: "levantamiento.MOV")
@@ -91,7 +82,7 @@ struct VideoServiceTests {
         #expect(video.atleta == atleta)
         #expect(video.duracionSegundos == 7.5)
         #expect(video.estaAnalizado == false)
-        #expect(video.urlLocal == "\(video.id.uuidString).mov")   // solo el nombre, extensión en minúscula
+        #expect(video.urlLocal == "\(video.id.uuidString).mov")
         #expect(!video.urlLocal.contains("/"))
         #expect(FileManager.default.fileExists(atPath: directorioDeVideos.appending(path: video.urlLocal).path))
         #expect(FileManager.default.fileExists(atPath: origen.path), "Copiar no debe borrar el original")
@@ -169,8 +160,6 @@ struct VideoServiceTests {
         #expect(try context.count(for: Video.fetchRequest()) == 0, "El Video no guardado debe descartarse")
     }
 
-    // MARK: - Eliminar y resolver ruta
-
     @Test("urlDelArchivo resuelve contra el directorio actual")
     func resuelveLaRuta() async throws {
         let servicio = servicio(duracion: 2)
@@ -190,8 +179,6 @@ struct VideoServiceTests {
         #expect(!FileManager.default.fileExists(atPath: archivo.path))
         #expect(try context.count(for: Video.fetchRequest()) == 0)
     }
-
-    // MARK: - AVFoundation real
 
     @Test("Con un video real, mide la duración con AVFoundation")
     func duracionDeUnVideoReal() async throws {

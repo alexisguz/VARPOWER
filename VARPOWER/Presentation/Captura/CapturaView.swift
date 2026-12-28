@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// La cámara: grabar un levantamiento y pasarlo al análisis.
 struct CapturaView: View {
     let alGrabar: (URL) -> Void
     let alElegirDeLaGaleria: () -> Void
@@ -8,7 +7,6 @@ struct CapturaView: View {
 
     @State private var modelo = ModeloDeCaptura()
     @State private var enModoGuiado = false
-    /// Solo al salir del modo guiado con la X: si se grabó, esta pantalla también se cierra.
     @State private var volverALaCamara = false
     @Environment(\.openURL) private var abrirURL
 
@@ -42,7 +40,6 @@ struct CapturaView: View {
         }
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
-            // El video se graba en vertical: la pantalla también.
             (UIApplication.shared.connectedScenes.first as? UIWindowScene)?
                 .requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
         }
@@ -72,8 +69,6 @@ struct CapturaView: View {
         }
     }
 
-    // MARK: - Cámara
-
     private var camara: some View {
         ZStack {
             VistaPreviaDeCamara(sesion: modelo.camara.sesion)
@@ -96,7 +91,6 @@ struct CapturaView: View {
         }
     }
 
-    /// Entra al modo con realidad aumentada, que comprueba que se detecte al atleta.
     private var botonDeModoGuiado: some View {
         Button {
             Task {
@@ -115,7 +109,6 @@ struct CapturaView: View {
         .padding(.bottom, 8)
     }
 
-    /// El aviso de antes de grabar: sin cámara fija, el recorrido y la velocidad de la barra no valen.
     private var avisoDelTripode: some View {
         VStack(alignment: .leading, spacing: 4) {
             Label("Usá un trípode", systemImage: "exclamationmark.triangle")
@@ -131,7 +124,6 @@ struct CapturaView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// "60 fps": con qué cuadros por segundo se graba.
     private var etiquetaDeFps: some View {
         Text("\(modelo.cuadrosPorSegundo) fps")
             .font(.footnote.weight(.semibold).monospacedDigit())
@@ -143,7 +135,6 @@ struct CapturaView: View {
             .accessibilityLabel("Grabando a \(modelo.cuadrosPorSegundo) cuadros por segundo")
     }
 
-    /// La silueta de dónde pararse. Es solo una ayuda visual.
     private var guia: some View {
         GeometryReader { geo in
             RoundedRectangle(cornerRadius: 12)
@@ -208,7 +199,6 @@ struct CapturaView: View {
         .accessibilityLabel(modelo.esFrontal ? "Usar la cámara trasera" : "Usar la cámara frontal")
     }
 
-    /// 0,5× / 1× / 3×: los lentes de la cámara trasera.
     private var selectorDeLentes: some View {
         HStack(spacing: 8) {
             ForEach(modelo.lentes) { lente in
@@ -251,8 +241,6 @@ struct CapturaView: View {
         case .grabando: return "Detener la grabación"
         }
     }
-
-    // MARK: - Sin cámara o sin permiso
 
     private func sinAcceso(icono: String, titulo: String, detalle: String, conAjustes: Bool) -> some View {
         VStack(spacing: 0) {

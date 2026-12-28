@@ -3,13 +3,10 @@ import AVFoundation
 nonisolated enum DisponibilidadDeCamara: Equatable {
     case lista
     case sinPermiso
-    /// El dispositivo no tiene cámara trasera (por ejemplo, el simulador).
     case sinCamara
 }
 
-/// Un lente que el atleta puede elegir (0,5×, 1×, 3×…).
 nonisolated struct LenteDeCamara: Identifiable, Equatable, Sendable {
-    /// `uniqueID` del dispositivo de AVFoundation.
     let id: String
     let etiqueta: String
 }
@@ -18,11 +15,6 @@ nonisolated enum ErrorDeCaptura: Error {
     case noSeGuardo
 }
 
-/// La cámara trasera grabando en vertical a 1080p y 60 cuadros por segundo (30 si el dispositivo no llega a 60),
-/// con audio si el atleta dio el permiso del micrófono.
-///
-/// Los 60 fps dan el doble de puntos para seguir la barra, y la velocidad sale más fiel (sobre todo la pico).
-/// Todo lo de AVFoundation corre en una cola propia.
 nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingDelegate, @unchecked Sendable {
     let sesion = AVCaptureSession()
     private let salida = AVCaptureMovieFileOutput()
@@ -33,16 +25,12 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
     private var fpsElegidos: Double = 30
     private var conMicrofono = false
 
-    /// Cuadros por segundo con que se está grabando (los del formato elegido para la cámara en uso).
     var cuadrosPorSegundo: Double { cola.sync { fpsElegidos } }
 
-    /// Cuadros por segundo que se prefieren al grabar. Si el formato no llega, se baja a 30.
     static let fpsDeseados: Double = 60
 
-    /// Se llama si la grabación termina sin que se haya pedido (almacenamiento lleno, interrupción).
     var alTerminarSolo: (@Sendable (Result<URL, Error>) -> Void)?
 
-    /// Pide los permisos que falten y deja la sesión armada. No la inicia.
     func preparar() async -> DisponibilidadDeCamara {
         guard AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil else { return .sinCamara }
         guard await Self.permiso(para: .video) else { return .sinPermiso }
@@ -66,7 +54,6 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
 
     private func configurar(conAudio: Bool) {
         guard !configurada else { return }
-        // La sesión de captura no debe tomar el audio de la app por su cuenta: eso corta la música del atleta.
         sesion.automaticallyConfiguresApplicationAudioSession = false
         conMicrofono = conAudio
         if conAudio { AudioDeLaApp.paraGrabar() } else { AudioDeLaApp.paraReproducir() }
@@ -93,13 +80,8 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
         }
     }
 
-    // MARK: - Lentes y cámara frontal
-
-    /// El `uniqueID` de la cámara que está en uso.
     var idDelLenteActual: String? { cola.sync { entradaDeVideo?.device.uniqueID } }
 
-    /// Lentes de la cámara trasera, del más ancho al más cerrado. La etiqueta sale del campo de visión
-    /// comparado con el del lente principal (1×).
     static func lentesTraseros() -> [LenteDeCamara] {
         let busqueda = AVCaptureDevice.DiscoverySession(
             deviceTypes: [.builtInUltraWideCamera, .builtInWideAngleCamera, .builtInTelephotoCamera],
@@ -122,7 +104,6 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
         AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)?.uniqueID
     }
 
-    /// Cambia de lente o de cámara. No hace nada si se está grabando.
     func usar(dispositivoID: String) async {
         await withCheckedContinuation { continuacion in
             cola.async {
@@ -149,8 +130,6 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
         ajustarCuadrosPorSegundo()
     }
 
-    /// Elige para la cámara en uso un formato de 1080p que llegue a `fpsDeseados` (o, si no, a 30) y lo fija.
-    /// Se hace con la sesión ya armada: elegir un formato a mano deja de usar el preset, por eso va después.
     private func ajustarCuadrosPorSegundo() {
         guard let dispositivo = entradaDeVideo?.device else { return }
         for objetivo in [Self.fpsDeseados, 30] {
@@ -169,7 +148,6 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
             ponerVertical()
             return
         }
-        // Ningún formato de 1080p sirvió: queda lo que dejó el preset.
         let duracion = dispositivo.activeVideoMinFrameDuration
         fpsElegidos = duracion.seconds > 0 ? (1 / duracion.seconds).rounded() : 30
     }
@@ -178,7 +156,6 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
         cola.async { if !self.sesion.isRunning { self.sesion.startRunning() } }
     }
 
-    /// Libera la cámara para el modo guiado y espera a que la sesión haya parado.
     func pausar() async {
         await withCheckedContinuation { continuacion in
             cola.async {
@@ -188,7 +165,6 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
         }
     }
 
-    /// Vuelve del modo guiado: recupera el audio para grabar y arranca la sesión.
     func reanudar() {
         cola.async {
             if self.conMicrofono { AudioDeLaApp.paraGrabar() }
@@ -211,7 +187,6 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
         }
     }
 
-    /// Detiene la grabación y devuelve el archivo (temporal, en la carpeta de la app).
     func detenerGrabacion() async throws -> URL {
         try await withCheckedThrowingContinuation { continuacion in
             cola.async {
@@ -226,7 +201,6 @@ nonisolated final class CamaraDeCaptura: NSObject, AVCaptureFileOutputRecordingD
     }
 
     func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo url: URL, from connections: [AVCaptureConnection], error: Error?) {
-        // Algunos errores (almacenamiento lleno) llegan con el archivo ya guardado y completo.
         let sePudoGuardar = (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? (error == nil)
         let resultado: Result<URL, Error> = sePudoGuardar ? .success(url) : .failure(error ?? ErrorDeCaptura.noSeGuardo)
         cola.async {

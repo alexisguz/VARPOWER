@@ -2,25 +2,20 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Une la cámara con `ControlDeCaptura`: pide los permisos y lleva el reloj de la grabación.
 @MainActor
 @Observable
 final class ModeloDeCaptura {
-    /// nil mientras se piden los permisos y se arma la cámara.
     private(set) var disponibilidad: DisponibilidadDeCamara?
     private(set) var control = ControlDeCaptura()
     private(set) var segundosGrabados: TimeInterval = 0
     var mensajeDeError: String?
-    /// Lentes de la cámara trasera (vacío si hay uno solo y no hay nada que elegir).
     private(set) var lentes: [LenteDeCamara] = []
     private(set) var lenteElegido: String?
     private(set) var esFrontal = false
-    /// Cuadros por segundo con que se graba (0 hasta que la cámara está lista).
     private(set) var cuadrosPorSegundo = 0
     private var ultimoLenteTrasero: String?
 
     let camara = CamaraDeCaptura()
-    /// Recibe el video grabado (archivo temporal propio de la app).
     var alGrabar: ((URL) -> Void)?
 
     private var tareaDelReloj: Task<Void, Never>?
@@ -78,7 +73,6 @@ final class ModeloDeCaptura {
         manejar(control.tocarBoton())
     }
 
-    /// Al cerrar la pantalla: si se estaba grabando, esa grabación se descarta.
     func cerrar() {
         tareaDelReloj?.cancel()
         if control.estaGrabando {
@@ -89,8 +83,6 @@ final class ModeloDeCaptura {
         control.volverAListo()
         camara.detenerSesion()
     }
-
-    // MARK: - Interno
 
     private func manejar(_ orden: ControlDeCaptura.Orden) {
         switch orden {

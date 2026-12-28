@@ -114,7 +114,7 @@ struct AlmacenDeRecorteTests {
         try almacen.guardar(2.5...9, para: id)
 
         try almacen.guardar(nil, para: id)
-        try almacen.guardar(nil, para: id)   // sin archivo tampoco falla
+        try almacen.guardar(nil, para: id)
 
         #expect(almacen.cargar(para: id) == nil)
         #expect(!FileManager.default.fileExists(atPath: almacen.url(para: id).path))
@@ -198,7 +198,6 @@ struct RecorteDeBancaTests {
             Issue.record("Los datos de prueba tienen que poder analizarse")
             return
         }
-        // A mitad de la subida: la barra recuperó solo la mitad del recorrido.
         let subida = curvaDeLaBarra(DatosRealesBanca.pausaClara).filter { $0.timestamp > completo.segmento.tiempoDelExtremo }
         let fondo = try #require(subida.map(\.altura).min())
         let corte = try #require(subida.first { $0.altura >= fondo + 0.5 * completo.segmento.recorrido }).timestamp
@@ -268,7 +267,6 @@ struct FragmentoEnElVisorTests {
     func rangosRaros() {
         #expect(FragmentoDeVideo(rango: 4...99, duracionDelVideo: 12).fin == 12)
         #expect(FragmentoDeVideo(rango: 20...30, duracionDelVideo: 12) == FragmentoDeVideo(rango: nil, duracionDelVideo: 12))
-        // Antes de conocer la duración del video, el recorte ya sirve para no salirse.
         #expect(FragmentoDeVideo(rango: 4...10, duracionDelVideo: 0).fin == 10)
     }
 
@@ -317,7 +315,6 @@ struct FragmentoEnElVisorTests {
             marcas: MarcasDeBanca(tiempo: 0, discoCercano: CGRect(x: 0, y: 0, width: 0.1, height: 0.1)),
             seguimiento: DatosRealesBanca.pausaClara
         )
-        // Sin rango no se escribe la clave: es el mismo formato que antes.
         let datos = try JSONEncoder().encode(anterior)
         #expect(!String(decoding: datos, as: UTF8.self).contains("rangoAnalizado"))
 

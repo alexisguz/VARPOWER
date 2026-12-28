@@ -3,7 +3,6 @@ import Observation
 import SwiftUI
 import simd
 
-/// El modo guiado: qué se ve del atleta, a qué distancia está la marca y el reloj de la grabación.
 @MainActor
 @Observable
 final class ModeloGuiado {
@@ -14,7 +13,6 @@ final class ModeloGuiado {
     private(set) var encuadre = EncuadreEstable()
     private(set) var control = ControlDeCaptura()
     private(set) var segundosGrabados: TimeInterval = 0
-    /// Metros desde el iPhone hasta la marca del piso (nil hasta que se la ubica).
     private(set) var distancia: Double?
     var mensajeDeError: String?
 
@@ -96,7 +94,6 @@ final class ModeloGuiado {
 
     private func actualizarDistancia() {
         guard let marca, let camaraEn else { return }
-        // Distancia sobre el piso, sin contar la altura del iPhone.
         let metros = Double(simd_distance(SIMD2(marca.x, marca.z), SIMD2(camaraEn.x, camaraEn.z)))
         let redondeada = (metros * 10).rounded() / 10
         if redondeada != distancia { distancia = redondeada }

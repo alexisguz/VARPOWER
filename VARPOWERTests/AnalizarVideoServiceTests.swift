@@ -4,12 +4,8 @@ import Testing
 import Vision
 @testable import VARPOWER
 
-/// Caso de uso completo con un extractor falso que entrega poses sintéticas
-/// (los videos de prueba no tienen personas, y Vision no corre en el simulador).
 nonisolated struct ExtractorFalso: ExtractorDePoses {
     let extraccion: ExtraccionDePoses
-    /// Duración del video simulado. Si se indica, el extractor imita al real: con un rango solo "analiza"
-    /// (a 30 cuadros por segundo) los cuadros de ese tramo, y las muestras fuera del rango no aparecen.
     var duracion: TimeInterval?
 
     func extraer(de url: URL, fpsMaximo: Double, rango: ClosedRange<TimeInterval>?) async throws -> ExtraccionDePoses {
@@ -54,9 +50,6 @@ struct AnalizarVideoServiceTests {
         try context.save()
     }
 
-    // MARK: - Ayudas
-
-    /// Video ya importado (el contenido del archivo no importa: lo "lee" el extractor falso).
     private func videoImportado() async throws -> Video {
         let origen = carpeta.appending(path: "origen-\(UUID().uuidString).mov")
         try Data("video".utf8).write(to: origen)
@@ -71,8 +64,6 @@ struct AnalizarVideoServiceTests {
         PuntoDetectado(ubicacion: CGPoint(x: x, y: y), confianza: 0.9)
     }
 
-    /// Una sentadilla de 5 cuadros: la cadera baja hasta `caderaMinima` y sube. La rodilla está en y = 0.30,
-    /// así que con 0.20 llega a la profundidad y con 0.40 no.
     private func sentadilla(caderaMinima: Double) -> ExtraccionDePoses {
         let alturas = [0.60, 0.50, caderaMinima, 0.50, 0.60]
         let muestras = alturas.enumerated().map { indice, caderaY in
@@ -84,8 +75,6 @@ struct AnalizarVideoServiceTests {
         }
         return ExtraccionDePoses(muestras: muestras, cuadrosAnalizados: muestras.count)
     }
-
-    // MARK: - Camino feliz
 
     @Test("Una sentadilla correcta se guarda como válida")
     func sentadillaValida() async throws {
@@ -115,7 +104,7 @@ struct AnalizarVideoServiceTests {
             Issue.record("Se esperaba .profundidadInsuficiente, se obtuvo \(guardadas)")
             return
         }
-        #expect(abs(deficit - 0.10 / 0.30) < 0.01)   // faltó (0.40 - 0.30) / escala 0.30
+        #expect(abs(deficit - 0.10 / 0.30) < 0.01)
     }
 
     @Test("Analizar de nuevo reemplaza el análisis anterior")
@@ -128,8 +117,6 @@ struct AnalizarVideoServiceTests {
         #expect(try context.count(for: Intento.fetchRequest()) == 1)
         #expect(video.intento?.esValido == true)
     }
-
-    // MARK: - Videos que no sirven (no se guarda nada)
 
     private func verificarQueNoSeGuardoNada(_ video: Video) throws {
         #expect(video.intento == nil)
@@ -162,7 +149,6 @@ struct AnalizarVideoServiceTests {
     @Test("Si el motor no puede medir las articulaciones se rechaza en vez de guardar un veredicto falso")
     func datosInsuficientes() async throws {
         let video = try await videoImportado()
-        // Solo se ve la cadera: no hay hombros ni rodillas para medir la sentadilla.
         let soloCadera = (0..<6).map {
             MuestraDePose(timestamp: Double($0) * 0.2, articulaciones: [.leftHip: punto(0.5, 0.5), .rightHip: punto(0.5, 0.5)])
         }
@@ -201,8 +187,6 @@ struct AnalizarVideoServiceTests {
     }
 }
 
-// MARK: - Recorte automático dentro del caso de uso
-
 @MainActor
 @Suite("AnalizarVideoService: recorte automático", .serialized)
 struct RecorteAutomaticoEnElAnalisisTests {
@@ -240,11 +224,8 @@ struct RecorteAutomaticoEnElAnalisisTests {
         AnalizarVideoService(context: context, videoService: videoService, extractor: ExtractorFalso(extraccion: extraccion))
     }
 
-    /// Tramo de altura de cadera (en escalas corporales, entre `desde` y `hasta`) con interpolación suave.
     private struct Tramo { let segundos: Double; let desde: Double; let hasta: Double }
 
-    /// Extracción sintética a 30 fps. La escala corporal es 0.3, la rodilla está en y = 0.45 (1.5 escalas),
-    /// así que una cadera por debajo de 1.5 es una sentadilla con profundidad.
     private func extraccion(_ tramos: [Tramo]) -> ExtraccionDePoses {
         var muestras: [MuestraDePose] = []
         var inicio = 0.0
@@ -266,7 +247,6 @@ struct RecorteAutomaticoEnElAnalisisTests {
         return ExtraccionDePoses(muestras: muestras, cuadrosAnalizados: muestras.count)
     }
 
-    /// 3 s de pie, sentadilla correcta (de 2.0 a 1.0 y de vuelta, entre 3.0 s y 6.0 s) y `sobrante` de cosas posteriores.
     private func videoSinRecortar(sobrante: [Tramo]) -> ExtraccionDePoses {
         extraccion([
             Tramo(segundos: 3, desde: 2, hasta: 2),
@@ -278,7 +258,7 @@ struct RecorteAutomaticoEnElAnalisisTests {
 
     private let agachadaPosterior = [
         Tramo(segundos: 0.5, desde: 2, hasta: 2),
-        Tramo(segundos: 0.25, desde: 2, hasta: 1.6),   // se agacha rápido a soltar el peso
+        Tramo(segundos: 0.25, desde: 2, hasta: 1.6),
         Tramo(segundos: 0.5, desde: 1.6, hasta: 1.6),
         Tramo(segundos: 0.6, desde: 1.6, hasta: 2)
     ]
@@ -290,8 +270,8 @@ struct RecorteAutomaticoEnElAnalisisTests {
         let resultado = try await servicio(videoSinRecortar(sobrante: agachadaPosterior)).analizar(video, tipo: .sentadilla)
 
         #expect(resultado.validacion.esValido, "Violaciones inesperadas: \(resultado.validacion.violaciones)")
-        #expect(resultado.segmento.inicio > 2.5 && resultado.segmento.inicio < 3.3)   // el descenso empieza en 3.0 s
-        #expect(resultado.segmento.fin > 5.8 && resultado.segmento.fin < 6.5)         // el lockout es a los 6.0 s
+        #expect(resultado.segmento.inicio > 2.5 && resultado.segmento.inicio < 3.3)
+        #expect(resultado.segmento.fin > 5.8 && resultado.segmento.fin < 6.5)
         let intento = try #require(video.intento)
         #expect(intento.inicioSegundos == resultado.segmento.inicio)
         #expect(intento.finSegundos == resultado.segmento.fin)
@@ -332,7 +312,6 @@ struct RecorteAutomaticoEnElAnalisisTests {
     @Test("El recorte manual del atleta limita dónde se busca")
     func conRangoManual() async throws {
         let video = try await videoImportado()
-        // Dos sentadillas de 3.4 s cada una: la primera llega a 1.1 y la segunda, más profunda, a 0.8.
         func repeticion(fondo: Double) -> [Tramo] {
             [Tramo(segundos: 1.0, desde: 2, hasta: 2), Tramo(segundos: 1.2, desde: 2, hasta: fondo), Tramo(segundos: 1.2, desde: fondo, hasta: 2)]
         }
@@ -342,14 +321,13 @@ struct RecorteAutomaticoEnElAnalisisTests {
         let soloLaPrimera = try await servicio(dosRepeticiones).analizar(video, tipo: .sentadilla, rango: 0...3.4)
 
         #expect(sinRango.segmento.repeticionesDetectadas == 2)
-        #expect(sinRango.segmento.tiempoDelExtremo > 4.0)          // la profunda
-        #expect(soloLaPrimera.segmento.tiempoDelExtremo < 3.4)     // la del rango pedido
+        #expect(sinRango.segmento.tiempoDelExtremo > 4.0)
+        #expect(soloLaPrimera.segmento.tiempoDelExtremo < 3.4)
     }
 
     @Test("El recorte manual descarta las partes donde el atleta ni siquiera está en cuadro")
     func rangoManualIgnoraLoQueNoSeVe() async throws {
         let video = try await videoImportado()
-        // 12 s sin nadie en cuadro (acomodando la cámara) y después una sentadilla de 6 s (de 12 s a 18 s).
         let sentadilla = extraccion([
             Tramo(segundos: 0.5, desde: 2, hasta: 2), Tramo(segundos: 1.5, desde: 2, hasta: 1),
             Tramo(segundos: 0.3, desde: 1, hasta: 1), Tramo(segundos: 1.2, desde: 1, hasta: 2),
@@ -362,11 +340,9 @@ struct RecorteAutomaticoEnElAnalisisTests {
         let extractor = ExtractorFalso(extraccion: conPreludio, duracion: 18)
         let analizador = AnalizarVideoService(context: context, videoService: videoService, extractor: extractor)
 
-        // Sin recorte, el atleta aparece en un tercio del video: no hay suficiente para confiar.
         await #expect(throws: ErrorDeAnalisis.personaNoDetectada) {
             try await analizador.analizar(video, tipo: .sentadilla)
         }
-        // Con el recorte manual del tramo donde sí está, se analiza normalmente.
         let resultado = try await analizador.analizar(video, tipo: .sentadilla, rango: 11.5...18)
 
         #expect(resultado.validacion.esValido, "Violaciones inesperadas: \(resultado.validacion.violaciones)")
@@ -395,7 +371,7 @@ struct DescripcionDeViolacionTests {
 
         #expect(valido.resumen.contains("válido"))
         #expect(invalido.resumen.contains("inválido"))
-        #expect(invalido.resumen.components(separatedBy: "•").count == 3)   // una viñeta por violación
+        #expect(invalido.resumen.components(separatedBy: "•").count == 3)
     }
 
     @Test("Los tres levantamientos tienen nombre para mostrar")

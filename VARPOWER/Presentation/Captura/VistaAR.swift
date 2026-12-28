@@ -2,8 +2,6 @@ import ARKit
 import RealityKit
 import SwiftUI
 
-/// La cámara con la guía en 3D: al tocar el piso se ubica dónde se tiene que parar el atleta
-/// (un círculo) y hacia dónde mirar (una flecha), para que quede de costado.
 struct VistaAR: UIViewRepresentable {
     let sesion: ARSession
     let alUbicar: (SIMD3<Float>) -> Void
@@ -48,14 +46,12 @@ struct VistaAR: UIViewRepresentable {
             #endif
         }
 
-        /// Círculo de 90 cm y una flecha perpendicular a la cámara.
         private static func marca(en posicion: SIMD3<Float>, mirandoDesde camara: SIMD3<Float>) -> AnchorEntity {
             let ancla = AnchorEntity(world: posicion)
             let rojo = UnlitMaterial(color: UIColor(red: 0.91, green: 0.20, blue: 0.20, alpha: 0.55))
             let blanco = UnlitMaterial(color: .white)
             ancla.addChild(ModelEntity(mesh: .generateCylinder(height: 0.004, radius: 0.45), materials: [rojo]))
 
-            // Se gira todo el conjunto para que +X quede cruzado respecto de la línea de la cámara.
             let flecha = Entity()
             let direccion = camara - posicion
             flecha.orientation = simd_quatf(angle: atan2(direccion.x, direccion.z), axis: [0, 1, 0])

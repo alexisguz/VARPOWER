@@ -1,10 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// Genera videos reales (sin personas) para probar la lectura con AVFoundation y Vision.
 enum VideosDePrueba {
 
-    /// Video de colores (64x64 por defecto) a `fps` cuadros por segundo, de `segundos` de duración.
     static func crear(en carpeta: URL, segundos: Int = 1, fps: Int = 10, ancho: Int = 64, alto: Int = 64) async throws -> URL {
         let url = carpeta.appending(path: "video-\(UUID().uuidString).mov")
         let escritor = try AVAssetWriter(outputURL: url, fileType: .mov)

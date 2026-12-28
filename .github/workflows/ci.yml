@@ -1,12 +1,9 @@
 name: CI
 
-# Corre solo en Pull Requests hacia main (no en cada push) para cuidar los minutos de
-# GitHub Actions: en repos privados los minutos de macOS descuentan 10x del cupo.
 on:
   pull_request:
     branches: [main]
 
-# Si subís un commit nuevo al PR mientras corre el CI, cancela la corrida vieja.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

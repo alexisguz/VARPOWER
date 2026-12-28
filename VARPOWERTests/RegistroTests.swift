@@ -3,7 +3,6 @@ import Foundation
 import Testing
 @testable import VARPOWER
 
-/// Registro en seis pasos: validación de cada paso, correo repetido, contraseña en vivo, unidades y perfil opcional.
 @MainActor
 @Suite("Tests del registro", .serialized)
 struct RegistroTests {
@@ -25,18 +24,15 @@ struct RegistroTests {
         return m
     }
 
-    /// Lleva un modelo hasta el paso de mejores levantamientos con todo lo anterior bien cargado.
     private func modeloEnLevantamientos() -> ModeloDeRegistro {
         let m = modeloEnPasoDeDatos()
-        m.continuar(servicio: servicio)   // datos
-        m.continuar(servicio: servicio)   // sexo
-        m.continuar(servicio: servicio)   // nacimiento
+        m.continuar(servicio: servicio)
+        m.continuar(servicio: servicio)
+        m.continuar(servicio: servicio)
         m.pesoTexto = "70"
-        m.continuar(servicio: servicio)   // medidas
+        m.continuar(servicio: servicio)
         return m
     }
-
-    // MARK: - Paso 1
 
     @Test("El nombre y el apellido se guardan con la primera letra en mayúscula")
     func mayusculaInicial() throws {
@@ -54,11 +50,10 @@ struct RegistroTests {
         try servicio.registrarAtleta(nombre: "Luz", apellido: "Gómez", email: "ana@correo.com", password: "Clave#1234",
                                      sexo: true, fechaNacimiento: Date(), peso: 60)
         let m = modeloEnPasoDeDatos()
-        m.email = "ANA@correo.com"   // distinto en mayúsculas: sigue siendo el mismo correo
+        m.email = "ANA@correo.com"
         #expect(m.continuar(servicio: servicio) == nil)
         #expect(m.paso == .datos)
         #expect(m.error(de: .email) == "Ese correo ya está registrado.")
-        // Al corregirlo, el error se va y se puede seguir.
         m.email = "otra@correo.com"
         m.revisarCampo(.email)
         #expect(m.error(de: .email) == nil)
@@ -83,7 +78,7 @@ struct RegistroTests {
         m.password = "abc"
         m.continuar(servicio: servicio)
         #expect(m.error(de: .password) != nil)
-        m.password = "Abcdefg1"   // todavía sin símbolo
+        m.password = "Abcdefg1"
         m.revisarCampo(.password)
         #expect(m.error(de: .password) != nil)
         m.password = "Abcdefg1!"
@@ -91,8 +86,6 @@ struct RegistroTests {
         #expect(m.error(de: .password) == nil)
         #expect(m.requisitosDeContraseña.allSatisfy { $0.cumplido })
     }
-
-    // MARK: - Pasos 3 y 4
 
     @Test("No se puede registrar a un menor de 14 años")
     func edadMinima() {
@@ -117,7 +110,7 @@ struct RegistroTests {
         #expect(abs(Medidas.centimetros(pies: 5, pulgadas: 9) - 175.26) < 0.01)
         let (pies, pulgadas) = Medidas.piesYPulgadas(centimetros: 175)
         #expect(pies == 5 && pulgadas == 9)
-        let casi = Medidas.piesYPulgadas(centimetros: 182.8)   // 71,97 pulgadas → 6 pies 0 pulgadas
+        let casi = Medidas.piesYPulgadas(centimetros: 182.8)
         #expect(casi.pies == 6 && casi.pulgadas == 0)
         #expect(Medidas.numero(de: "72,5") == 72.5)
         #expect(Medidas.numero(de: "abc") == nil)
@@ -136,7 +129,7 @@ struct RegistroTests {
         m.pesoTexto = "20"
         m.continuar(servicio: servicio)
         #expect(m.error(de: .peso) != nil)
-        m.cambiarUnidadDePeso(a: .libras)   // 20 kg → 44,1 lb: sigue fuera de rango
+        m.cambiarUnidadDePeso(a: .libras)
         #expect(m.pesoTexto == "44,1")
         m.continuar(servicio: servicio)
         #expect(m.error(de: .peso) != nil)
@@ -155,8 +148,6 @@ struct RegistroTests {
         m.cambiarUnidadDeAltura(a: .centimetros)
         #expect(m.alturaEnCm == 175)
     }
-
-    // MARK: - Pasos opcionales
 
     @Test("Omitir los mejores levantamientos no guarda nada de ese paso")
     func omitirLevantamientos() {
@@ -181,7 +172,7 @@ struct RegistroTests {
         m.continuar(servicio: servicio)
         #expect(m.error(de: .pesoMuerto) != nil)
         m.pesoMuertoTexto = "212"
-        m.continuar(servicio: servicio)   // press de banca vacío está bien
+        m.continuar(servicio: servicio)
         #expect(m.paso == .sobreMi)
         #expect(m.perfil.mejorSentadillaKg == 180)
         #expect(m.perfil.mejorPesoMuertoKg == 212)
@@ -216,8 +207,6 @@ struct RegistroTests {
         m.continuar(servicio: servicio)
         #expect(m.error(de: .usuario) != nil)
     }
-
-    // MARK: - Cuenta completa
 
     @Test("Registro completo con el perfil opcional")
     func registroCompleto() throws {
@@ -277,7 +266,7 @@ struct DisponibilidadDeUsuarioTests {
         try servicio.registrarAtleta(nombre: "Luz", apellido: "Gómez", email: "luz@correo.com", password: "Clave#1234",
                                      sexo: true, fechaNacimiento: Date(), peso: 60, perfil: PerfilDelAtleta(usuario: "luz_g"))
         let m = ModeloDeRegistro()
-        m.usuario = "al"   // no cumple los requisitos: no se consulta
+        m.usuario = "al"
         await m.comprobarUsuario(servicio: servicio)
         #expect(m.disponibilidadDeUsuario == .sinComprobar)
         m.usuario = "LUZ_G"

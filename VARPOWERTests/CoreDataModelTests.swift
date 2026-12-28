@@ -2,11 +2,6 @@ import Testing
 import CoreData
 @testable import VARPOWER
 
-/// Tests del modelo Core Data completo (Intento, Video, Violaciones).
-/// Verifica que la persistencia del resultado del motor de reglas funciona correctamente.
-// viewContext pertenece al hilo principal: usarlo desde hilos de fondo (como hace Swift Testing
-// por defecto) producía segfaults y "references outside of their own stores", visto en el CI.
-// .serialized evita además que dos tests creen contenedores de Core Data al mismo tiempo.
 @MainActor
 @Suite("Tests del modelo Core Data", .serialized)
 struct CoreDataModelTests {
@@ -15,7 +10,6 @@ struct CoreDataModelTests {
     let context: NSManagedObjectContext
     
     init() {
-        // Usar persistencia in-memory para tests (no guarda en disco)
         controller = PersistenceController(inMemory: true)
         context = controller.container.viewContext
     }
@@ -35,7 +29,6 @@ struct CoreDataModelTests {
         
         try context.save()
         
-        // Verificar que se guardó
         let request = Atleta.fetchRequest()
         let atletas = try context.fetch(request)
         #expect(atletas.count == 1)
@@ -44,7 +37,6 @@ struct CoreDataModelTests {
     
     @Test("Crear un video asociado a un atleta")
     func crearVideo() throws {
-        // 1. Crear atleta
         let entityAtleta = NSEntityDescription.entity(forEntityName: "Atleta", in: context)!
         let atleta = Atleta(entity: entityAtleta, insertInto: context)
         atleta.id = UUID()
@@ -56,7 +48,6 @@ struct CoreDataModelTests {
         atleta.fechaNacimiento = Date()
         atleta.peso = 60.0
         
-        // 2. Crear video
         let entityVideo = NSEntityDescription.entity(forEntityName: "Video", in: context)!
         let video = Video(entity: entityVideo, insertInto: context)
         video.id = UUID()
@@ -68,7 +59,6 @@ struct CoreDataModelTests {
         
         try context.save()
         
-        // Verificar relación
         let request = Video.fetchRequest()
         let videos = try context.fetch(request)
         #expect(videos.count == 1)
@@ -77,7 +67,6 @@ struct CoreDataModelTests {
     
     @Test("Crear un intento con violaciones usando el mapper")
     func crearIntentoConViolaciones() throws {
-        // 1. Crear atleta y video
         let entityAtleta = NSEntityDescription.entity(forEntityName: "Atleta", in: context)!
         let atleta = Atleta(entity: entityAtleta, insertInto: context)
         atleta.id = UUID()
@@ -98,7 +87,6 @@ struct CoreDataModelTests {
         video.estaAnalizado = false
         video.atleta = atleta
         
-        // 2. Simular resultado del motor de reglas
         let violaciones: [ViolacionRegla] = [
             .profundidadInsuficiente(deficit: 0.25),
             .reboteEnFondo
@@ -106,21 +94,17 @@ struct CoreDataModelTests {
         
         let resultado = ResultadoValidacion.conFaltas(violaciones)
         
-        // 3. Usar el servicio para persistir
         let service = AnalisisService(context: context)
         try service.guardarAnalisis(resultado: resultado, video: video, tipo: .sentadilla)
         
-        // 4. Verificar que se guardó correctamente
         let intentos = try service.obtenerIntentos(de: atleta)
         #expect(intentos.count == 1)
         #expect(intentos.first?.esValido == false)
         #expect(intentos.first?.tipoLevantamiento == "sentadilla")
         
-        // 5. Verificar las violaciones
         let violacionesRecuperadas = service.obtenerViolaciones(de: intentos.first!)
         #expect(violacionesRecuperadas.count == 2)
         
-        // 6. Verificar el mapper (dominio → Core Data → dominio)
         let primeraViolacion = violacionesRecuperadas.first { violacion in
             if case .profundidadInsuficiente = violacion {
                 return true
@@ -136,7 +120,6 @@ struct CoreDataModelTests {
     
     @Test("Query SQL nativa: Intentos con profundidad insuficiente")
     func queryProfundidadInsuficiente() throws {
-        // 1. Crear atleta y videos con diferentes tipos de violaciones
         let entityAtleta = NSEntityDescription.entity(forEntityName: "Atleta", in: context)!
         let atleta = Atleta(entity: entityAtleta, insertInto: context)
         atleta.id = UUID()
@@ -148,7 +131,6 @@ struct CoreDataModelTests {
         atleta.fechaNacimiento = Date()
         atleta.peso = 65.0
         
-        // Video 1: Con profundidad insuficiente
         let entityVideo1 = NSEntityDescription.entity(forEntityName: "Video", in: context)!
         let video1 = Video(entity: entityVideo1, insertInto: context)
         video1.id = UUID()
@@ -165,7 +147,6 @@ struct CoreDataModelTests {
             tipo: .sentadilla
         )
         
-        // Video 2: Con rebote (no profundidad insuficiente)
         let entityVideo2 = NSEntityDescription.entity(forEntityName: "Video", in: context)!
         let video2 = Video(entity: entityVideo2, insertInto: context)
         video2.id = UUID()
@@ -181,16 +162,11 @@ struct CoreDataModelTests {
             tipo: .sentadilla
         )
         
-        // 2. Query SQL nativa: solo los intentos con profundidad insuficiente
         let intentosProfundidad = try service.intentosConProfundidadInsuficiente(de: atleta)
         
-        // 3. Verificar que solo devuelve 1 (el primero)
         #expect(intentosProfundidad.count == 1)
     }
 
-    // MARK: - Métricas de las violaciones
-
-    /// Crea un atleta con un video listo para analizar.
     private func crearVideo(email: String) -> (Atleta, Video) {
         let atleta = Atleta(entity: NSEntityDescription.entity(forEntityName: "Atleta", in: context)!, insertInto: context)
         atleta.id = UUID()

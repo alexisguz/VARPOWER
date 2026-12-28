@@ -10,8 +10,6 @@ enum AppScreen {
     case inicio
 }
 
-/// Controla la navegación entre las pantallas del Sprint 1.
-/// A partir del Sprint 2 esto se puede migrar a NavigationStack si el flujo crece.
 struct RootView: View {
     @Environment(\.managedObjectContext) private var context
     @State private var screen: AppScreen = SesionGuardada.hayUna ? .bloqueo : .entrada

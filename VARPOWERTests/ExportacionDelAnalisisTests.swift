@@ -8,7 +8,6 @@ import Testing
 @Suite("Exportar el video con el análisis", .serialized)
 struct ExportacionDelAnalisisTests {
 
-    /// Un video gris liso de 320x568, 30 fps.
     private func crearVideoGris(segundos: Int) async throws -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: "gris-\(UUID().uuidString).mov")
         let escritor = try AVAssetWriter(outputURL: url, fileType: .mov)
@@ -50,7 +49,6 @@ struct ExportacionDelAnalisisTests {
         return try generador.copyCGImage(at: CMTime(seconds: segundos, preferredTimescale: 600), actualTime: nil)
     }
 
-    /// Cuántos píxeles se apartan del gris liso del video original.
     private func pixelesDistintos(_ imagen: CGImage) -> Int {
         let ancho = imagen.width, alto = imagen.height
         var datos = [UInt8](repeating: 0, count: ancho * alto * 4)

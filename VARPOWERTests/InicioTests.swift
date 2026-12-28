@@ -141,7 +141,6 @@ struct InicioConDatosTests {
     }
 }
 
-/// Un video guardado antes de que existiera el peso sigue ahí, sin peso, al abrir la base con la versión 4.
 @Suite("Migración del peso")
 struct MigracionDelPesoTests {
 

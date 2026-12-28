@@ -1,11 +1,8 @@
 import CoreData
 import SwiftUI
 
-/// El resultado de un análisis, pensado para el atleta: si fue válido, por qué y qué corregir.
-/// Los números y la curva quedan en el visor (`AnalisisVisualView`).
 struct ResultadoView: View {
     let video: Video
-    /// Se cierra esta pantalla y se analiza el video de nuevo con ese levantamiento.
     let onVolverAAnalizar: (TipoLevantamiento) -> Void
 
     @Environment(\.managedObjectContext) private var context
@@ -33,7 +30,6 @@ struct ResultadoView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
                             contenido(modelo)
-                            // Con texto muy grande los botones no pueden quedar fijos: taparían el resultado.
                             if tamañoDeTexto.isAccessibilitySize { acciones(modelo) }
                         }
                         .padding(.horizontal, 16)
@@ -75,8 +71,6 @@ struct ResultadoView: View {
             }
         }
     }
-
-    // MARK: - Partes
 
     private var encabezado: some View {
         HStack {
@@ -140,7 +134,6 @@ struct ResultadoView: View {
         }
     }
 
-    /// La portada: un cuadro del video (que abre el análisis) con el veredicto encima.
     private func portada(_ modelo: ModeloDeResultado) -> some View {
         let hayVideo = videoDelResultado.hayAlgoParaVer
         let colorDelVeredicto = color(modelo.veredicto)
@@ -198,7 +191,6 @@ struct ResultadoView: View {
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(colorDelVeredicto.opacity(0.7), lineWidth: 1.5))
     }
 
-    /// Peso, velocidad y duración de la subida, de un vistazo (como en la app de referencia).
     @ViewBuilder
     private func filaDeMetricas(_ modelo: ModeloDeResultado) -> some View {
         let peso = video.pesoEnKilos
@@ -416,8 +408,6 @@ struct ResultadoView: View {
         case .incompleto: return AppTheme.veredictoIncompleto
         }
     }
-
-    // MARK: - Datos
 
     private func ejecutar(_ accion: ModeloDeResultado.Accion) {
         switch accion {

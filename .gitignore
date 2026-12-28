@@ -13,6 +13,3 @@ build/
 # Swift Package Manager
 .swiftpm/
 Packages/
-
-# Claude Code (local)
-.claude/

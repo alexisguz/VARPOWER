@@ -3,9 +3,6 @@ import Foundation
 import Testing
 @testable import VARPOWER
 
-/// Arma el seguimiento de un press de banca a 30 cuadros por segundo.
-/// La barra va de 1 (bloqueo) a 0 (pecho); las demás medidas se expresan como fracción de ese recorrido
-/// (descensos) o del diámetro del disco (cadera).
 private enum Sintetico {
     struct Tramo {
         let segundos: TimeInterval
@@ -32,12 +29,10 @@ private enum Sintetico {
         }
     }
 
-    /// Bloqueo 1 s, baja en 1.2 s, quieta `pausa` s, sube en 1 s y se queda arriba 1.5 s.
     static func repeticion(pausa: TimeInterval) -> [Tramo] {
         [Tramo(1.0, 1, 1), Tramo(1.2, 1, 0), Tramo(pausa, 0, 0), Tramo(1.0, 0, 1), Tramo(1.5, 1, 1)]
     }
 
-    /// Como `repeticion`, pero al subir llega a `hasta`, baja `caida` y termina de empujar.
     static func conDescenso(_ caida: Double, desde hasta: Double = 0.55) -> [Tramo] {
         [Tramo(1.0, 1, 1), Tramo(1.2, 1, 0), Tramo(1.5, 0, 0), Tramo(0.6, 0, hasta),
          Tramo(0.6, hasta, hasta - caida), Tramo(0.8, hasta - caida, 1), Tramo(1.0, 1, 1)]
@@ -49,9 +44,6 @@ private enum Sintetico {
         }
     }
 
-    /// - Parameters:
-    ///   - barra: Recorrido del disco cercano. El lejano la copia salvo que se indique `barraLejana`.
-    ///   - subidaDeCadera: Subida de la cadera en cada instante, como fracción del diámetro del disco.
     static func banca(
         _ barra: [Tramo],
         barraLejana: [Tramo]? = nil,
@@ -76,8 +68,6 @@ private func estado(_ regla: ReglaIPF, _ evaluacion: EvaluacionDeBanca) -> Estad
 private func evaluar(_ seguimiento: SeguimientoDeBanca) throws -> EvaluacionDeBanca {
     try evaluarBanca(seguimiento).get()
 }
-
-// MARK: - Datos sintéticos
 
 @MainActor
 @Suite("Banca por seguimiento: pausa")
@@ -124,7 +114,6 @@ struct PausaDeBancaTests {
 
     @Test("Una barra que sigue bajando despacio en el pecho no está quieta")
     func hundiendose() throws {
-        // En 1.5 s baja un 8% del recorrido: nunca está quieta el segundo entero.
         let barra = [Sintetico.Tramo(1.0, 1, 1), Sintetico.Tramo(1.2, 1, 0.08), Sintetico.Tramo(1.5, 0.08, 0),
                      Sintetico.Tramo(1.0, 0, 1), Sintetico.Tramo(1.5, 1, 1)]
 
@@ -222,7 +211,6 @@ struct DescensoDeBancaTests {
 @Suite("Banca por seguimiento: glúteos")
 struct GluteosDeBancaTests {
 
-    // Con una pausa de 1.5 s: bloqueo hasta 1.0, fondo de 2.2 a 3.7, bloqueo final desde 4.7.
     private func banca(cadera: @escaping (TimeInterval) -> Double) -> SeguimientoDeBanca {
         Sintetico.banca(Sintetico.repeticion(pausa: 1.5), subidaDeCadera: cadera)
     }
@@ -324,10 +312,6 @@ struct BancaNoAnalizableTests {
     }
 }
 
-// MARK: - Datos reales
-
-/// Los cuatro videos con los que se calibró. NO son una validación independiente: comprueban que un cambio no
-/// rompa lo que ya funciona.
 @MainActor
 @Suite("Banca real: los cuatro videos de calibración")
 struct BancaRealTests {

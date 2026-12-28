@@ -1,8 +1,6 @@
 import CoreData
 import Foundation
 
-/// Recuerda qué atleta tenía la sesión iniciada para no pedir el correo y la contraseña en cada apertura.
-/// Solo se guarda su identificador (no es un secreto); la contraseña nunca se guarda.
 nonisolated enum SesionGuardada {
     private static let clave = "varpower.atletaConSesion"
 
@@ -16,7 +14,6 @@ nonisolated enum SesionGuardada {
 
     static var hayUna: Bool { UserDefaults.standard.string(forKey: clave) != nil }
 
-    /// El atleta de la sesión guardada, si todavía existe.
     @MainActor
     static func atleta(en contexto: NSManagedObjectContext) -> Atleta? {
         guard let texto = UserDefaults.standard.string(forKey: clave), let id = UUID(uuidString: texto) else { return nil }
